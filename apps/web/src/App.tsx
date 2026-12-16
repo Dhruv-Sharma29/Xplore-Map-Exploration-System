@@ -12,6 +12,9 @@ import './app.css'
 type Sample = { file: string; label: string; mode: Mode }
 const SPEEDS = [30, 60, 120, 300]
 const FLUSH_MS = 30_000
+// Ranks are earned from explored blocks (H3 cells). Dehradun is home to the Survey of India.
+const RANKS: [number, string][] = [[0, 'Newcomer'], [10, 'Wanderer'], [50, 'Explorer'], [150, 'Pathfinder'], [400, 'Surveyor'], [1000, 'Cartographer']]
+const TOAST_MS = 3500
 
 export default function App() {
   const [content, setContent] = useState<Content | null>(null)
@@ -172,69 +175,124 @@ function Explorer({ content }: { content: Content }) {
     .map((z) => ({ z, cov: z.cells.filter((c) => cells.has(c)).length / z.cells.length }))
     .sort((a, b) => Number(visited.has(b.z.slug)) - Number(visited.has(a.z.slug)) || b.cov - a.cov || a.z.name.localeCompare(b.z.name))
 
+  const rankIdx = RANKS.findLastIndex(([at]) => cells.size >= at)
+  const [rankAt, rankName] = RANKS[rankIdx]
+  const next = RANKS[rankIdx + 1]
+
+  // One celebratory moment: a toast when a place is discovered or a rank is reached.
+  const [toast, setToast] = useState<{ key: number; title: string; name: string } | null>(null)
+  const seen = useRef({ zones: new Set<string>(), rank: 0 })
+  useEffect(() => {
+    const fresh = [...visited].filter((s) => !seen.current.zones.has(s))
+    const rankedUp = rankIdx > seen.current.rank
+    seen.current = { zones: visited, rank: rankIdx }
+    if (fresh.length) {
+      const name = content.zones.find((z) => z.slug === fresh[fresh.length - 1])?.name ?? ''
+      setToast({ key: Date.now(), title: 'Place discovered', name: fresh.length > 1 ? `${name} and ${fresh.length - 1} more` : name })
+    } else if (rankedUp) setToast({ key: Date.now(), title: 'New rank', name: rankName })
+  }, [visited, rankIdx, rankName, content.zones])
+  useEffect(() => {
+    if (!toast) return
+    const id = setTimeout(() => setToast(null), TOAST_MS)
+    return () => clearTimeout(id)
+  }, [toast])
+
   const last = raw[raw.length - 1]
   const layers: Layers = useMemo(
     () => ({
       fog: fogGeoJSON(cells),
+      zones: {
+        type: 'FeatureCollection',
+        features: content.zones.map((z) => ({ type: 'Feature', properties: { visited: visited.has(z.slug) }, geometry: z.geometry as GeoJSON.Geometry })),
+      },
       naive: naive ? cellsGeoJSON(naive) : null,
       track: accepted.length > 1 ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: accepted.map((f) => [f.lon, f.lat]) } } : null,
       raw: { type: 'FeatureCollection', features: raw.map((f) => ({ type: 'Feature', properties: { ok: okT.has(f.t) }, geometry: { type: 'Point', coordinates: [f.lon, f.lat] } })) },
       here: last ? [last.lon, last.lat] : null,
     }),
-    [cells, naive, accepted, raw, okT, last],
+    [cells, naive, accepted, raw, okT, last, visited, content.zones],
   )
 
+  const walkStatus = !('geolocation' in navigator) ? 'not available in this browser' : !walking ? 'idle' : gpsInfo || 'waiting for a fix'
   return (
     <div className="app">
-      <MapView zones={content.zones} data={layers} focus={focus} />
+      <MapView data={layers} focus={focus} />
+      <div className="toasts" aria-live="polite">
+        {toast && (
+          <div key={toast.key} className="toast">
+            <span className="toast-title">{toast.title}</span>
+            <strong>{toast.name}</strong>
+          </div>
+        )}
+      </div>
       <aside className="panel">
-        <header>
-          <h1>Xplore</h1>
-          <p className="tag">Lift the fog over Dehradun, one block at a time.</p>
+        <header className="hud">
+          <div className="brand">
+            <h1>Xplore</h1>
+            <span>Dehradun</span>
+          </div>
+          <div className="rank">
+            <div className="rank-row">
+              <strong className="rank-name">{rankName}</strong>
+              <span className="rank-next">{next ? `${next[0] - cells.size} blocks to ${next[1]}` : 'Highest rank'}</span>
+            </div>
+            <div
+              className="xp"
+              role="progressbar"
+              aria-label={next ? `Progress to ${next[1]}` : 'Highest rank reached'}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={next ? Math.round((100 * (cells.size - rankAt)) / (next[0] - rankAt)) : 100}
+            >
+              <i style={{ width: `${next ? (100 * (cells.size - rankAt)) / (next[0] - rankAt) : 100}%` }} />
+            </div>
+          </div>
+          <div className="stats">
+            <div>
+              <strong data-testid="pct">{pct.toFixed(2)}%</strong>
+              <span>of the map</span>
+            </div>
+            <div>
+              <strong data-testid="cells">{cells.size}</strong>
+              <span>blocks cleared</span>
+            </div>
+            <div>
+              <strong>
+                <span data-testid="visited">{visited.size}</span>
+                <small>/{content.zones.length}</small>
+              </strong>
+              <span>places found</span>
+            </div>
+          </div>
         </header>
 
-        <div className="tabs" role="tablist">
+        <div className="seg" role="group" aria-label="Play mode">
           {(['replay', 'walk'] as const).map((t) => (
-            <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
+            <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
               {t === 'replay' ? 'Replay a walk' : 'Walk live'}
             </button>
           ))}
         </div>
 
-        <section className="stats" aria-live="polite">
-          <div>
-            <strong data-testid="pct">{pct.toFixed(2)}%</strong>
-            <span>of the study area explored</span>
-          </div>
-          <div>
-            <strong data-testid="cells">{cells.size}</strong>
-            <span>blocks (H3 cells)</span>
-          </div>
-          <div>
-            <strong data-testid="visited">{visited.size}</strong>
-            <span>zones visited</span>
-          </div>
-        </section>
-
         {tab === 'replay' ? (
-          <section>
+          <section className="mission">
             <label className="field">
               <span>Sample walk</span>
               <select data-testid="sample" defaultValue="" onChange={(e) => samples[Number(e.target.value)] && void loadSample(samples[Number(e.target.value)])}>
-                <option value="" disabled>Choose a sample…</option>
+                <option value="" disabled>Choose a walk to replay</option>
                 {samples.map((s, i) => (
                   <option key={s.file} value={i}>{s.label}</option>
                 ))}
               </select>
             </label>
             <label className="field">
-              <span>…or your own GPX</span>
+              <span>Or load your own GPX file</span>
               <input type="file" accept=".gpx,application/gpx+xml" onChange={(e) => e.target.files?.[0]?.text().then((t) => loadTrace(t, mode))} />
             </label>
             {error && <p className="error" role="alert">{error}</p>}
             {trace.length > 0 && (
               <div className="controls">
-                <button onClick={() => (clock >= trace[trace.length - 1].t ? (setClock(trace[0].t), setPlaying(true)) : setPlaying((p) => !p))}>
+                <button className="play" onClick={() => (clock >= trace[trace.length - 1].t ? (setClock(trace[0].t), setPlaying(true)) : setPlaying((p) => !p))}>
                   {playing ? 'Pause' : clock >= trace[trace.length - 1].t ? 'Replay' : 'Play'}
                 </button>
                 <select aria-label="Playback speed" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
@@ -242,50 +300,55 @@ function Explorer({ content }: { content: Content }) {
                     <option key={s} value={s}>{s}×</option>
                   ))}
                 </select>
-                <progress value={clock - trace[0].t} max={trace[trace.length - 1].t - trace[0].t} />
+                <progress aria-label="Replay progress" value={clock - trace[0].t} max={trace[trace.length - 1].t - trace[0].t} />
               </div>
             )}
             <label className="check">
               <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} />
-              Compare with the naive pipeline (red dashes)
+              Show what an unfiltered tracker would reveal (red dashes)
             </label>
             <p className="hint">
-              Blue dots are fixes the filters kept; red dots were rejected (bad accuracy or an impossible jump).
-              {raw.length > 0 && ` ${accepted.length} of ${raw.length} kept.`} Samples are <b>synthetic</b>: real OSM
-              routes with simulated GPS noise.
+              Blue dots are GPS fixes the filters kept; red dots were rejected for poor accuracy or an impossible jump.
+              {raw.length > 0 && ` ${accepted.length} of ${raw.length} kept.`} Sample walks are <b>synthetic</b>: real
+              OpenStreetMap routes with simulated GPS noise.
             </p>
           </section>
         ) : (
-          <section>
-            <div className="seg" role="radiogroup" aria-label="Travel mode">
+          <section className="mission">
+            <div className="seg" role="group" aria-label="Travel mode">
               {(['walk', 'ride'] as const).map((m) => (
-                <button key={m} role="radio" aria-checked={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
+                <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>
                   {m === 'walk' ? 'On foot' : 'Two-wheeler'}
                 </button>
               ))}
             </div>
-            <button className="primary" onClick={() => (walking ? (setWalking(false), void flush()) : setWalking(true))}>
+            <button className="primary" aria-pressed={walking} onClick={() => (walking ? (setWalking(false), void flush()) : setWalking(true))}>
               {walking ? 'Stop walk' : 'Start walk'}
             </button>
-            <p className="hint">
-              GPS {'geolocation' in navigator ? gpsInfo || 'idle' : 'not available in this browser'} · screen lock {wakeLock === 'on' ? 'held' : wakeLock === 'unsupported' ? 'not supported' : 'off'} ·{' '}
-              {queued} batch{queued === 1 ? '' : 'es'} queued. Keep the screen on: browsers stop sending location when it locks.
-            </p>
+            <ul className="status">
+              <li>GPS {walkStatus}</li>
+              <li>Screen lock {wakeLock === 'on' ? 'held' : wakeLock === 'unsupported' ? 'not supported' : 'off'}</li>
+              <li>{queued} batch{queued === 1 ? '' : 'es'} queued</li>
+            </ul>
+            <p className="hint">Keep the screen on while you walk: browsers stop sending location when it locks.</p>
             <Account loggedIn={loggedIn} onChange={setLoggedIn} />
           </section>
         )}
 
         <section>
-          <h2>Zones</h2>
+          <h2>
+            Places <span className="count">{visited.size} of {content.zones.length} found</span>
+          </h2>
           <ul className="zones">
             {zoneRows.map(({ z, cov }) => (
-              <li key={z.slug}>
+              <li key={z.slug} className={visited.has(z.slug) ? 'found' : ''}>
                 <button onClick={() => setFocus(centroid(z.cells))}>
+                  <span className="pin" aria-hidden="true" />
                   <span className="name">
-                    {visited.has(z.slug) && <span aria-label="visited">✓ </span>}
                     {z.name}
+                    {visited.has(z.slug) && <span className="sr-only"> (found)</span>}
                   </span>
-                  <span className="bar"><i style={{ width: `${100 * cov}%` }} /></span>
+                  <span className="bar" aria-hidden="true"><i style={{ width: `${100 * cov}%` }} /></span>
                   <span className="cov">{Math.round(100 * cov)}%</span>
                 </button>
               </li>
@@ -293,12 +356,17 @@ function Explorer({ content }: { content: Content }) {
           </ul>
         </section>
         <section>
-          <h2>Quests</h2>
-          <p className="hint">{loggedIn ? 'Progress from your synced walks.' : 'Sign in under “Walk live” to track quests; the server checks them.'}</p>
+          <h2>
+            Quests <span className="count">{Object.values(questDone).filter(Boolean).length} of {content.quests.length} complete</span>
+          </h2>
+          <p className="hint">{loggedIn ? 'Progress from your synced walks.' : 'Sign in under Walk live to track quests. The server checks them, so they can’t be completed from a replay.'}</p>
           <ul className="quests">
             {content.quests.map((q) => (
               <li key={q.id} className={questDone[q.id] ? 'done' : ''}>
-                <strong>{questDone[q.id] ? '🏅 ' : ''}{q.title}</strong>
+                <strong>
+                  {q.title}
+                  {questDone[q.id] && <span className="sr-only"> (complete)</span>}
+                </strong>
                 <span>{q.description}</span>
               </li>
             ))}
@@ -337,8 +405,8 @@ function Account({ loggedIn, onChange }: { loggedIn: boolean; onChange: (v: bool
   return (
     <form className="account" onSubmit={(e) => (e.preventDefault(), void submit(false))}>
       <p className="hint">Optional: sign in to sync progress across devices.</p>
-      <input type="email" required placeholder="Email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-      <input type="password" required minLength={8} placeholder="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      <input type="email" required placeholder="Email" aria-label="Email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <input type="password" required minLength={8} placeholder="Password" aria-label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       <div className="row">
         <button type="submit">Sign in</button>
         <button type="button" onClick={() => void submit(true)}>Create account</button>

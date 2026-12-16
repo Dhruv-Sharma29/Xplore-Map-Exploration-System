@@ -10,7 +10,7 @@ test('replaying a bundled sample lifts the fog and visits zones, with no API', a
 
   await page.getByTestId('sample').selectOption({ label: 'Walk: Railway Station → Paltan Bazaar (synthetic)' })
   await page.getByLabel('Playback speed').selectOption('300')
-  await expect(page.getByRole('button', { name: 'Replay' })).toBeVisible({ timeout: 30_000 }) // finished
+  await expect(page.getByRole('button', { name: 'Replay', exact: true })).toBeVisible({ timeout: 30_000 }) // finished
 
   expect(Number(await page.getByTestId('cells').textContent())).toBeGreaterThan(5)
   await expect(page.getByTestId('visited')).not.toHaveText('0')
@@ -30,8 +30,8 @@ test('live walk with mocked GPS reveals cells and queues them offline', async ({
   await context.grantPermissions(['geolocation'])
   await context.setGeolocation({ latitude: 30.3243, longitude: 78.0419, accuracy: 8 })
   await page.goto('/')
-  await page.getByRole('tab', { name: 'Walk live' }).click()
-  await page.getByRole('radio', { name: 'On foot' }).click()
+  await page.getByRole('button', { name: 'Walk live' }).click()
+  await page.getByRole('button', { name: 'On foot' }).click()
   await page.getByRole('button', { name: 'Start walk' }).click()
   for (let i = 1; i <= 12; i++) {
     await page.waitForTimeout(400)

@@ -10,7 +10,7 @@ test('signed-in walk syncs explored cells to the API and drains the queue', asyn
   await context.grantPermissions(['geolocation'])
   await context.setGeolocation({ latitude: 30.3243, longitude: 78.0419, accuracy: 8 })
   await page.goto('/')
-  await page.getByRole('tab', { name: 'Walk live' }).click()
+  await page.getByRole('button', { name: 'Walk live' }).click()
   await page.getByPlaceholder('Email').fill(email)
   await page.getByPlaceholder('Password').fill('correct-horse-9')
   await page.getByRole('button', { name: 'Create account' }).click()

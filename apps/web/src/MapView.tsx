@@ -1,24 +1,24 @@
 import { layers, namedFlavor } from '@protomaps/basemaps'
-import { addProtocol, Map as MLMap, NavigationControl, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl'
+import { addProtocol, Map as MLMap, NavigationControl, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource } from 'maplibre-gl'
 // Point MapLibre at its worker explicitly: the bundler doesn't follow its internal worker URL.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { Protocol } from 'pmtiles'
 import { useEffect, useRef } from 'react'
-import type { Zone } from './content'
 
 let protocolAdded = false
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 
 export type Layers = {
   fog: GeoJSON.Feature
+  zones: GeoJSON.FeatureCollection
   naive: GeoJSON.Feature | null
   track: GeoJSON.Feature | null
   raw: GeoJSON.FeatureCollection
   here: [number, number] | null
 }
 
-export default function MapView({ zones, data, focus }: { zones: Zone[]; data: Layers; focus: [number, number] | null }) {
+export default function MapView({ data, focus }: { data: Layers; focus: [number, number] | null }) {
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<MLMap | null>(null)
   const ready = useRef(false)
@@ -55,24 +55,25 @@ export default function MapView({ zones, data, focus }: { zones: Zone[]; data: L
     })
     m.addControl(new NavigationControl({ showCompass: false }), 'top-right')
     m.on('load', () => {
-      m.addSource('zones', {
-        type: 'geojson',
-        data: { type: 'FeatureCollection', features: zones.map((z) => ({ type: 'Feature', properties: { name: z.name }, geometry: z.geometry as GeoJSON.Geometry })) },
-      })
-      for (const id of ['fog', 'naive', 'track', 'raw', 'here']) m.addSource(id, { type: 'geojson', data: EMPTY })
-      m.addLayer({ id: 'fog', type: 'fill', source: 'fog', paint: { 'fill-color': '#1d2433', 'fill-opacity': 0.62 } })
-      m.addLayer({ id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-color': '#f4b942', 'fill-opacity': 0.18 } })
-      m.addLayer({ id: 'zones-line', type: 'line', source: 'zones', paint: { 'line-color': '#e09b12', 'line-width': 1.5 } })
+      for (const id of ['fog', 'zones', 'naive', 'track', 'raw', 'here']) m.addSource(id, { type: 'geojson', data: EMPTY })
+      const found: ExpressionSpecification = ['==', ['get', 'visited'], true]
+      // Unexplored land is fog; its edge is the frontier you push back.
+      m.addLayer({ id: 'fog', type: 'fill', source: 'fog', paint: { 'fill-color': '#1b2638', 'fill-opacity': 0.74 } })
+      m.addLayer({ id: 'frontier', type: 'line', source: 'fog', paint: { 'line-color': '#f5a524', 'line-width': 1.2, 'line-opacity': 0.6 } })
+      m.addLayer({ id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-color': '#f5a524', 'fill-opacity': ['case', found, 0.3, 0.08] } })
+      m.addLayer({ id: 'zones-line', type: 'line', source: 'zones', filter: ['!', found], paint: { 'line-color': '#f5a524', 'line-width': 1.2, 'line-dasharray': [2, 2] } })
+      m.addLayer({ id: 'zones-found', type: 'line', source: 'zones', filter: found, paint: { 'line-color': '#f5a524', 'line-width': 2.5 } })
       m.addLayer({ id: 'naive', type: 'line', source: 'naive', paint: { 'line-color': '#e5484d', 'line-width': 1.5, 'line-dasharray': [2, 1] } })
       m.addLayer({ id: 'raw', type: 'circle', source: 'raw', paint: { 'circle-radius': 2.5, 'circle-color': ['case', ['get', 'ok'], '#3b82f6', '#e5484d'], 'circle-opacity': 0.7 } })
       m.addLayer({ id: 'track', type: 'line', source: 'track', paint: { 'line-color': '#2563eb', 'line-width': 3 } })
-      m.addLayer({ id: 'here', type: 'circle', source: 'here', paint: { 'circle-radius': 7, 'circle-color': '#2563eb', 'circle-stroke-width': 3, 'circle-stroke-color': '#fff' } })
+      m.addLayer({ id: 'here-halo', type: 'circle', source: 'here', paint: { 'circle-radius': 13, 'circle-color': '#f5a524', 'circle-opacity': 0.25 } })
+      m.addLayer({ id: 'here', type: 'circle', source: 'here', paint: { 'circle-radius': 6.5, 'circle-color': '#f5a524', 'circle-stroke-width': 2.5, 'circle-stroke-color': '#1b2638' } })
       ready.current = true
       paint(m, latest.current)
     })
     map.current = m
     return () => m.remove()
-  }, [zones])
+  }, [])
 
   useEffect(() => {
     latest.current = data
@@ -90,6 +91,7 @@ function paint(m: MLMap, d: Layers) {
   const set = (id: string, v: GeoJSON.Feature | GeoJSON.FeatureCollection | null) =>
     (m.getSource(id) as GeoJSONSource).setData(v ?? EMPTY)
   set('fog', d.fog)
+  set('zones', d.zones)
   set('naive', d.naive)
   set('track', d.track)
   set('raw', d.raw)
