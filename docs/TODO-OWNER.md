@@ -29,7 +29,13 @@ These need you: your phone, your feet, your accounts, or your decision. Everythi
 
 ## 2. Test background GPS and Wake Lock on your phone (ADR-0002 revisit trigger)
 
-1. Deploy (step 4) or run `npm run dev -- --host` in `apps/web` and open `http://<your-laptop-ip>:5173` on the phone. Geolocation needs HTTPS except on localhost, so a deployed preview URL is easiest.
+1. Get the app onto the phone over **HTTPS** (GPS, Wake Lock and the service worker are all blocked on plain `http://<laptop-ip>`). Either deploy (step 4), or tunnel the production build from your laptop:
+   ```bash
+   brew install cloudflared
+   cd apps/web && npm run build && npm run preview      # serves on :4173, leave it running
+   cloudflared tunnel --url http://localhost:4173       # second terminal; prints https://<random>.trycloudflare.com
+   ```
+   The URL is public while the tunnel runs (no account needed); close both commands when done. Walk mode works without signing in, so the API is not needed.
 2. *Walk live → Start walk*. Walk 10 minutes and note:
    - does the footer say **screen lock held**? (Wake Lock support)
    - lock the screen for 2 minutes, unlock: did the track keep recording? (expected: **no**)
@@ -48,10 +54,10 @@ These need you: your phone, your feet, your accounts, or your decision. Everythi
 
 Nothing has been deployed and no accounts were created.
 
-1. **Web (static):** any static host works (Vercel, Netlify, GitHub Pages, Cloudflare Pages). Build command `npm run build`, output `apps/web/dist`. Set `VITE_API_URL` to the API's public URL. The PMTiles file is served as a static asset and the host must support HTTP range requests (all of these do).
+1. **Web (static):** Vercel, Netlify or Cloudflare Pages, with root directory `apps/web`. Not GitHub Pages: it serves a project repo under `/<repo>/`, and the app loads `/sw.js`, `/content.json` and the tiles from the site root. Build command `npm run build`, output `apps/web/dist`. Set `VITE_API_URL` to the API's public URL. The PMTiles file is served as a static asset and the host must support HTTP range requests (all of these do).
 2. **API + DB:** a host that runs a Docker image plus managed Postgres **with PostGIS** (for example Render, Railway, Fly.io + a PostGIS add-on, or Supabase/Neon for the DB, where PostGIS is available as an extension). Check current free tiers when you get there, because they change often.
 3. Environment variables for the API. Set them in the host's secret settings, never in the repo:
-   - `XPLORE_DATABASE_URL` = `postgresql+asyncpg://USER:PASSWORD@HOST:5432/DB`
+   - `XPLORE_DATABASE_URL` = `postgresql+asyncpg://USER:PASSWORD@HOST:5432/DB`. From a Neon-style string: use the **direct** (not pooled) host, change `postgresql://` to `postgresql+asyncpg://`, and replace `?sslmode=require&channel_binding=require` with `?ssl=require` (asyncpg rejects `sslmode`). From Supabase: use the **Session pooler** string (port 5432, user `postgres.<ref>`); the direct host is IPv6-only and the transaction pooler (6543) breaks asyncpg's prepared statements.
    - `XPLORE_JWT_SECRET` = output of `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`
    - `XPLORE_CORS_ORIGINS` = your web URL, for example `https://xplore.example.app`
 4. The container runs `alembic upgrade head` on start, then seeds zones and quests from `data/`.
