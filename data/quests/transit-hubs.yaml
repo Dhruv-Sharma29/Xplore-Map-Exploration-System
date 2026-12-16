@@ -1,0 +1,9 @@
+id: transit-hubs
+title: Know Your Way Out
+description: Visit both the Railway Station and ISBT, so you know where to go when it's time to head home.
+rules:
+  - type: checkin
+    zone: railway-station
+  - type: checkin
+    zone: isbt
+reward: {badge: homeward-bound, xp: 80}

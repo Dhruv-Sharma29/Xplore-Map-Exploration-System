@@ -188,6 +188,34 @@ async def me_quests(
     return [{"quest": s, "state": st, "completed_at": c} for s, st, c in rows]
 
 
+@app.get("/me/badges")
+async def me_badges(
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+    content: Content = Depends(content_of),
+) -> list[dict[str, Any]]:
+    """Badges from completed quests."""
+    done = await session.execute(
+        select(Quest.slug, QuestProgress.completed_at)
+        .join(QuestProgress, QuestProgress.quest_id == Quest.id)
+        .where(QuestProgress.user_id == user.id, QuestProgress.completed_at.is_not(None))
+    )
+    out = []
+    for slug, at in done:
+        q = content.quests.get(slug, {})
+        reward = q.get("reward", {})
+        out.append(
+            {
+                "badge": reward.get("badge"),
+                "xp": reward.get("xp", 0),
+                "quest": slug,
+                "title": q.get("title"),
+                "earned_at": at,
+            }
+        )
+    return out
+
+
 @app.get("/me/export")
 async def me_export(
     user: User = Depends(current_user), session: AsyncSession = Depends(get_session)

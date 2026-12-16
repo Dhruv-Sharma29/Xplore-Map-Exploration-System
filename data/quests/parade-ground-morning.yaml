@@ -1,0 +1,9 @@
+id: parade-ground-morning
+title: Morning at the Parade Ground
+description: Be at the Parade Ground between 5:30 and 8:00 in the morning (IST).
+rules:
+  - type: time_window
+    zone: parade-ground
+    start: "05:30"
+    end: "08:00"
+reward: {badge: early-riser, xp: 120}

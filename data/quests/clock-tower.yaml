@@ -1,0 +1,7 @@
+id: clock-tower
+title: Under the Ghanta Ghar
+description: Spend a minute at Dehradun's Clock Tower, the centre of the old town.
+rules:
+  - type: checkin
+    zone: clock-tower
+reward: {badge: town-centre, xp: 50}

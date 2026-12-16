@@ -15,7 +15,18 @@ from xplore.geo.cells import explore_cells
 from xplore.geo.checkins import detect_checkins
 from xplore.geo.fix import Fix
 from xplore.geo.pipeline import accepted_fixes
-from xplore.models import Checkin, ExploredCell, LocationBatch, RawPoint, User, Zone
+from xplore.geo.zones import coverage
+from xplore.models import (
+    Checkin,
+    ExploredCell,
+    LocationBatch,
+    Quest,
+    QuestProgress,
+    RawPoint,
+    User,
+    Zone,
+)
+from xplore.quests import initial_state, run
 
 RAW_TTL = timedelta(days=7)
 CONTEXT = timedelta(minutes=30)  # earlier fixes re-read so filters and dwell span batches
@@ -61,7 +72,7 @@ async def ingest(
         # nothing was written (the insert did nothing), so no rollback: keeps `user` loaded
         if owner != uid:
             raise DuplicateBatchOtherUser
-        return {"duplicate": True, "new_cells": [], "checkins": []}
+        return {"duplicate": True, "new_cells": [], "checkins": [], "quest_events": []}
 
     # 7-day TTL on raw points. ponytail: purged on every ingest; move to a cron if ingest gets hot.
     await session.execute(delete(RawPoint).where(RawPoint.ts < now - RAW_TTL))
@@ -70,7 +81,7 @@ async def ingest(
     new = [Fix(p.t, p.lat, p.lon, p.accuracy_m) for p in pts]
     if not new:
         await session.commit()
-        return {"duplicate": False, "new_cells": [], "checkins": []}
+        return {"duplicate": False, "new_cells": [], "checkins": [], "quest_events": []}
     start = _ts(min(f.t for f in new))
     rows = await session.execute(
         select(RawPoint.ts, RawPoint.geom, RawPoint.accuracy_m).where(
@@ -127,5 +138,58 @@ async def ingest(
                     )
                 )
                 checkins.append({"zone": slug, "started_at": c.start, "dwell_s": c.dwell_s})
+
+    quest_events = await _advance_quests(session, uid, checkins, bool(new_cells), content)
     await session.commit()
-    return {"duplicate": False, "new_cells": new_cells, "checkins": checkins}
+    return {
+        "duplicate": False,
+        "new_cells": new_cells,
+        "checkins": checkins,
+        "quest_events": quest_events,
+    }
+
+
+async def _advance_quests(
+    session: AsyncSession,
+    uid: uuid.UUID,
+    checkins: list[dict[str, Any]],
+    cells_changed: bool,
+    content: Content,
+) -> list[dict[str, Any]]:
+    """Feed this batch's check-ins (and new coverage) through the pure quest engine."""
+    events: list[dict[str, Any]] = [
+        {"type": "checkin", "zone": c["zone"], "start": c["started_at"], "dwell_s": c["dwell_s"]}
+        for c in sorted(checkins, key=lambda c: c["started_at"])
+    ]
+    if cells_changed:
+        q = select(ExploredCell.h3).where(ExploredCell.user_id == uid)
+        cells = set(await session.scalars(q))
+        events.append(
+            {
+                "type": "coverage",
+                "zones": {s: coverage(zc, cells) for s, zc in content.zone_cells.items()},
+            }
+        )
+    if not events:
+        return []
+    ids = dict((await session.execute(select(Quest.slug, Quest.id))).tuples().all())
+    rows = await session.execute(select(QuestProgress).where(QuestProgress.user_id == uid))
+    progress = {p.quest_id: p for p in rows.scalars()}
+    emitted: list[dict[str, Any]] = []
+    for slug, quest in content.quests.items():
+        row = progress.get(ids[slug])
+        state, out = run(quest, events, row.state if row else initial_state(quest))
+        if not out:
+            continue
+        emitted += out
+        done_at = datetime.now(UTC) if state["completed"] else None
+        stmt = insert(QuestProgress).values(
+            user_id=uid, quest_id=ids[slug], state=state, completed_at=done_at
+        )
+        await session.execute(
+            stmt.on_conflict_do_update(
+                index_elements=["user_id", "quest_id"],
+                set_={"state": state, "completed_at": done_at},
+            )
+        )
+    return emitted

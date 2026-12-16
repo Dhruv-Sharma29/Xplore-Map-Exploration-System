@@ -1,0 +1,8 @@
+id: campus-hop
+title: Campus Hop
+description: Visit both Graphic Era campuses in Clement Town within an hour.
+rules:
+  - type: sequence
+    zones: [geu, gehu]
+    within_s: 3600
+reward: {badge: campus-hopper, xp: 80}

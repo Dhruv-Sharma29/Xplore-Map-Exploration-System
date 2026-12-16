@@ -14,7 +14,8 @@ test('replaying a bundled sample lifts the fog and visits zones, with no API', a
   expect(Number(await page.getByTestId('cells').textContent())).toBeGreaterThan(5)
   await expect(page.getByTestId('visited')).not.toHaveText('0')
   await expect(page.getByText(/kept\./)).toBeVisible()
-  await expect(page.getByText('Paltan Bazaar corridor')).toBeVisible()
+  await expect(page.locator('.zones').getByText('Paltan Bazaar corridor')).toBeVisible()
+  await expect(page.locator('.quests li')).toHaveCount(13)
   expect(errors).toEqual([])
 })
 

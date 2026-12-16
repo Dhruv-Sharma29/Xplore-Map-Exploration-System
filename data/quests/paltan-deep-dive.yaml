@@ -1,0 +1,11 @@
+id: paltan-deep-dive
+title: Paltan Bazaar Deep Dive
+description: Explore most of the Paltan Bazaar corridor and stop at the Clock Tower for two minutes.
+rules:
+  - type: zone_coverage
+    zone: paltan-bazaar
+    min: 0.6
+  - type: checkin
+    zone: clock-tower
+    dwell_s: 120
+reward: {badge: bazaar-navigator, xp: 150}

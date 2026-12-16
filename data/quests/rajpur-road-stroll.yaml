@@ -1,0 +1,8 @@
+id: rajpur-road-stroll
+title: Rajpur Road Stroll
+description: Cover half of the Rajpur Road corridor between the Clock Tower and Rajpur.
+rules:
+  - type: zone_coverage
+    zone: rajpur-road
+    min: 0.5
+reward: {badge: rajpur-regular, xp: 200}

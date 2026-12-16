@@ -81,6 +81,7 @@ function Explorer({ content }: { content: Content }) {
   const [wakeLock, setWakeLock] = useState<'off' | 'on' | 'unsupported'>('off')
   const [queued, setQueued] = useState(0)
   const [serverCells, setServerCells] = useState<string[]>([])
+  const [questDone, setQuestDone] = useState<Record<string, boolean>>({})
   const [loggedIn, setLoggedIn] = useState(!!api.token())
   const sentUpTo = useRef(0)
   const lock = useRef<WakeLockSentinel | null>(null)
@@ -134,6 +135,7 @@ function Explorer({ content }: { content: Content }) {
     }
     setQueued((await pending()).length)
     setServerCells(await api.myCells().catch(() => serverCells))
+    api.myQuests().then((qs) => setQuestDone(Object.fromEntries(qs.map((q) => [q.quest, !!q.completed_at])))).catch(() => {})
   }, [live, mode, serverCells])
 
   useEffect(() => {
@@ -143,7 +145,10 @@ function Explorer({ content }: { content: Content }) {
   }, [walking, flush])
 
   useEffect(() => {
-    if (loggedIn) api.myCells().then(setServerCells).catch(() => setLoggedIn(false))
+    if (loggedIn) {
+      api.myCells().then(setServerCells).catch(() => setLoggedIn(false))
+      api.myQuests().then((qs) => setQuestDone(Object.fromEntries(qs.map((q) => [q.quest, !!q.completed_at])))).catch(() => {})
+    }
     void pending().then((b) => setQueued(b.length))
   }, [loggedIn])
 
@@ -283,6 +288,18 @@ function Explorer({ content }: { content: Content }) {
                   <span className="bar"><i style={{ width: `${100 * cov}%` }} /></span>
                   <span className="cov">{Math.round(100 * cov)}%</span>
                 </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section>
+          <h2>Quests</h2>
+          <p className="hint">{loggedIn ? 'Progress from your synced walks.' : 'Sign in under “Walk live” to track quests; the server checks them.'}</p>
+          <ul className="quests">
+            {content.quests.map((q) => (
+              <li key={q.id} className={questDone[q.id] ? 'done' : ''}>
+                <strong>{questDone[q.id] ? '🏅 ' : ''}{q.title}</strong>
+                <span>{q.description}</span>
               </li>
             ))}
           </ul>

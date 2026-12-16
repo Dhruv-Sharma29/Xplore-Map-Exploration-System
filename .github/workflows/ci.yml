@@ -47,7 +47,7 @@ jobs:
       - name: Unit + integration tests (geo-core must stay >= 90%)
         run: |
           uv run pytest -q --cov=xplore --cov-report=term
-          uv run pytest -q tests/test_geo.py --cov=xplore.geo --cov-fail-under=90
+          uv run pytest -q tests/test_geo.py tests/test_quests.py --cov=xplore.geo --cov=xplore.quests --cov-fail-under=90
 
   web:
     runs-on: ubuntu-latest

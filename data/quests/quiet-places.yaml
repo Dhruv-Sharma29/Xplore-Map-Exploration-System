@@ -1,0 +1,9 @@
+id: quiet-places
+title: Quiet Places
+description: Visit the Santala Devi temple grounds and the Mindrolling shrine.
+rules:
+  - type: checkin
+    zone: santala-devi
+  - type: checkin
+    zone: mindrolling-shrine
+reward: {badge: quiet-mind, xp: 150}

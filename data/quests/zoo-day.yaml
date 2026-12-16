@@ -1,0 +1,8 @@
+id: zoo-day
+title: A Day at Malsi
+description: Spend half an hour at the zoo at Malsi.
+rules:
+  - type: checkin
+    zone: malsi-zoo
+    dwell_s: 1800
+reward: {badge: zoo-keeper, xp: 120}

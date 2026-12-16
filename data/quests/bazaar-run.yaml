@@ -1,0 +1,8 @@
+id: bazaar-run
+title: Off the Train, into the Bazaar
+description: Go from the Railway Station to Paltan Bazaar within an hour.
+rules:
+  - type: sequence
+    zones: [railway-station, paltan-bazaar]
+    within_s: 3600
+reward: {badge: first-day-in-doon, xp: 100}

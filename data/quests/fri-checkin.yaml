@@ -1,0 +1,8 @@
+id: fri-checkin
+title: Under the FRI Arches
+description: Spend at least three minutes on the Forest Research Institute campus.
+rules:
+  - type: checkin
+    zone: fri
+    dwell_s: 180
+reward: {badge: forest-walker, xp: 100}

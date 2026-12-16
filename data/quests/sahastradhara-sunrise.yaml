@@ -1,0 +1,9 @@
+id: sahastradhara-sunrise
+title: Sunrise at Sahastradhara
+description: Reach Sahastradhara Hill Park between 5:00 and 8:00 in the morning (IST).
+rules:
+  - type: time_window
+    zone: sahastradhara-hill-park
+    start: "05:00"
+    end: "08:00"
+reward: {badge: dawn-patrol, xp: 200}

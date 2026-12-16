@@ -1,0 +1,8 @@
+id: fri-explorer
+title: FRI Explorer
+description: Explore a quarter of the Forest Research Institute grounds. They are huge.
+rules:
+  - type: zone_coverage
+    zone: fri
+    min: 0.25
+reward: {badge: forest-cartographer, xp: 300}

@@ -1,0 +1,11 @@
+id: green-spaces
+title: Green Spaces
+description: Stop at Gandhi Park, Khalanga Park and Buddha Park.
+rules:
+  - type: checkin
+    zone: gandhi-park
+  - type: checkin
+    zone: khalanga-park
+  - type: checkin
+    zone: buddha-park
+reward: {badge: park-hopper, xp: 150}

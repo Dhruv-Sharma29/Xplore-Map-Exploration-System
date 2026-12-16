@@ -212,3 +212,24 @@ async def test_export_then_delete_account(client: Any) -> None:
         "/auth/jwt/login", data={"username": "a@example.com", "password": "correct-horse-9"}
     )
     assert r.status_code == 400
+
+
+async def test_quest_completes_and_awards_badge(client: Any) -> None:
+    h = await signup(client)
+    t0 = datetime.now(UTC).timestamp() - 900
+    r = (
+        await client.post(
+            "/batches", json={"batch_id": str(uuid.uuid4()), "points": stay(15, t0)}, headers=h
+        )
+    ).json()
+    done = [e["quest"] for e in r["quest_events"] if e["type"] == "quest_completed"]
+    assert "clock-tower" in done and "paltan-deep-dive" not in done  # 140 s stay, no coverage
+    mine = {q["quest"]: q for q in (await client.get("/me/quests", headers=h)).json()}
+    assert mine["clock-tower"]["completed_at"] is not None
+    assert mine["paltan-deep-dive"]["state"]["done"] == [False, True]  # the 120 s stop counted
+    badges = (await client.get("/me/badges", headers=h)).json()
+    assert "town-centre" in {b["badge"] for b in badges}
+    # the same batch again changes nothing and emits nothing
+    again = {"batch_id": str(uuid.uuid4()), "points": stay(15, t0)}
+    r2 = (await client.post("/batches", json=again, headers=h)).json()
+    assert not [e for e in r2["quest_events"] if e["quest"] == "clock-tower"]

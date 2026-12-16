@@ -10,6 +10,7 @@ from shapely.geometry import shape
 from shapely.geometry.base import BaseGeometry
 
 from xplore.geo.zones import Zone, checkin_area, zone_cells, zone_from_feature
+from xplore.quests import validate
 
 RES = 10
 
@@ -35,6 +36,7 @@ def load_content(data_dir: Path) -> Content:
     quests = {}
     for f in sorted((data_dir / "quests").glob("*.yaml")):
         q = yaml.safe_load(f.read_text())
+        validate(q, set(zones))
         quests[q["id"]] = q
     return Content(
         zones=zones,
