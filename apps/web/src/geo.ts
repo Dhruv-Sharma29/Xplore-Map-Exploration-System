@@ -20,6 +20,18 @@ export function haversine(a: { lat: number; lon: number }, b: { lat: number; lon
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)))
 }
 
+/** Initial bearing from a to b in degrees clockwise from north (0–360). */
+export function bearing(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+  const rad = Math.PI / 180
+  const dl = (b.lon - a.lon) * rad
+  const y = Math.sin(dl) * Math.cos(b.lat * rad)
+  const x = Math.cos(a.lat * rad) * Math.sin(b.lat * rad) - Math.sin(a.lat * rad) * Math.cos(b.lat * rad) * Math.cos(dl)
+  return (Math.atan2(y, x) / rad + 360) % 360
+}
+
+const POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
+export const compassPoint = (deg: number) => POINTS[Math.round(deg / 45) % 8]
+
 export function accuracyFilter(fixes: Fix[], maxAcc: number): Fix[] {
   return fixes.filter((f) => f.acc === null || f.acc <= maxAcc)
 }

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { acceptedFixes, contains, detectCheckins, exploreCells, haversine, naiveCells, speedFilter, type Fix, type Geom } from './geo'
+import { acceptedFixes, bearing, compassPoint, contains, detectCheckins, exploreCells, haversine, naiveCells, speedFilter, type Fix, type Geom } from './geo'
 import fixture from './parity.fixture.json'
 
 type Zone = { slug: string; checkin_area: Geom }
@@ -29,6 +29,13 @@ describe('parity with the Python geo-core', () => {
 describe('geo basics', () => {
   it('haversine: 1 degree of latitude ≈ 111.2 km', () => {
     expect(haversine({ lat: 30, lon: 78 }, { lat: 31, lon: 78 })).toBeCloseTo(111_195, -2)
+  })
+  it('bearing and compass point', () => {
+    const o = { lat: 30.3, lon: 78 }
+    expect(bearing(o, { lat: 30.4, lon: 78 })).toBeCloseTo(0, 5)
+    expect(bearing(o, { lat: 30.3, lon: 78.1 })).toBeCloseTo(90, 0)
+    expect(compassPoint(bearing(o, { lat: 30.2, lon: 77.9 }))).toBe('south-west')
+    expect(compassPoint(350)).toBe('north')
   })
   it('speed filter drops a teleport', () => {
     const walk: Fix[] = [0, 1, 2].map((i) => ({ t: i * 5, lat: 30.3, lon: 78 + i * 5e-5, acc: 5 }))

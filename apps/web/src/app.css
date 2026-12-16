@@ -49,6 +49,25 @@ h2 { display: flex; align-items: baseline; justify-content: space-between; margi
 .stats div { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--fog-3); }
 .stats strong { display: block; font-size: 24px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .stats small { font-size: 15px; color: var(--muted); }
+.uncovered { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.uncovered span { color: var(--paper); font-variant-numeric: tabular-nums; }
+
+/* ---- compass: points at the nearest place you haven't found ---- */
+.compass {
+  display: flex; align-items: center; gap: 12px; margin: 8px 0 0; padding: 10px 12px; border-radius: 12px;
+  border: 1px dashed var(--fog-3); font-size: 12px; color: var(--muted); text-wrap: pretty;
+}
+.compass div { display: grid; gap: 1px; min-width: 0; }
+.compass strong { font: 700 19px var(--display); color: var(--paper); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compass-label { font-variant-numeric: tabular-nums; }
+.needle {
+  flex: none; position: relative; width: 40px; height: 40px; border-radius: 50%;
+  border: 1.5px solid var(--fog-3); background: var(--fog-2); transition: rotate 200ms ease-out;
+}
+.needle::before {
+  content: ''; position: absolute; left: 50%; top: 5px; translate: -50% 0;
+  border: 7px solid transparent; border-bottom: 18px solid var(--marigold); border-top: 0;
+}
 .stats div > span { font-size: 12px; color: var(--muted); }
 
 /* ---- controls ---- */
@@ -60,7 +79,7 @@ button:hover { border-color: var(--muted); }
 :focus-visible { outline: 2px solid var(--marigold); outline-offset: 2px; }
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 14px; padding: 4px; border-radius: 10px; background: var(--fog-2); }
 .mission .seg { margin-top: 0; }
-.seg button { border: none; background: transparent; color: var(--muted); font-size: 16px; font-weight: 600; padding: 6px; }
+.seg button { min-height: 40px; border: none; background: transparent; color: var(--muted); font-size: 16px; font-weight: 600; padding: 6px; }
 .seg button[aria-pressed='true'] { background: var(--fog-3); color: var(--paper); }
 .primary {
   width: 100%; margin-top: 12px; padding: 11px; border: none; border-radius: 10px;
@@ -87,7 +106,7 @@ progress, input[type='checkbox'] { accent-color: var(--marigold); }
 /* ---- places ---- */
 .zones { list-style: none; margin: 0; padding: 0; }
 .zones button {
-  width: 100%; display: grid; grid-template-columns: 10px 1fr 56px 36px; gap: 10px; align-items: center;
+  width: 100%; min-height: 44px; display: grid; grid-template-columns: 10px 1fr 56px 36px; gap: 10px; align-items: center;
   padding: 8px 4px; border: none; border-bottom: 1px solid var(--fog-2); border-radius: 0; background: transparent;
   text-align: left; font-size: 13px; color: var(--muted);
 }
@@ -102,11 +121,19 @@ progress, input[type='checkbox'] { accent-color: var(--marigold); }
 
 /* ---- quests ---- */
 .quests { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
-.quests li { display: grid; gap: 3px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--fog-3); font-size: 12px; }
-.quests li strong { font-size: 14px; }
-.quests li span { color: var(--muted); line-height: 1.45; }
-.quests li.done { border-color: var(--marigold); background: rgb(245 165 36 / 0.1); }
-.quests li.done strong { color: var(--marigold); }
+.quests > li { display: grid; gap: 3px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--fog-3); font-size: 12px; }
+.quests > li > strong { font-size: 14px; }
+.quests > li > span { color: var(--muted); line-height: 1.45; }
+.quests > li.done { border-color: var(--marigold); background: rgb(245 165 36 / 0.1); }
+.quests > li.done > strong { color: var(--marigold); }
+.objectives { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.objectives li {
+  display: flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid var(--fog-3); font-size: 11px; color: var(--muted);
+}
+.objectives li::before { content: ''; width: 6px; height: 6px; rotate: 45deg; border: 1px solid currentColor; }
+.objectives li.met { border-color: var(--marigold); color: var(--paper); }
+.objectives li.met::before { background: var(--marigold); border-color: var(--marigold); }
 footer { margin-top: 16px; font-size: 11px; color: var(--muted); }
 
 /* ---- the one celebratory moment ---- */

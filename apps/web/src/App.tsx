@@ -1,9 +1,9 @@
 import { cellToLatLng } from 'h3-js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as api from './api'
-import { explorationPct, loadContent, type Content } from './content'
+import { explorationPct, loadContent, type Content, type Rule } from './content'
 import { cellsGeoJSON, fogGeoJSON } from './fog'
-import { acceptedFixes, detectCheckins, exploreCells, naiveCells, type Fix, type Mode } from './geo'
+import { acceptedFixes, bearing, compassPoint, detectCheckins, exploreCells, haversine, naiveCells, type Fix, type Mode } from './geo'
 import { parseGpx } from './gpx'
 import MapView, { type Layers } from './MapView'
 import { enqueue, pending, remove } from './queue'
@@ -175,6 +175,30 @@ function Explorer({ content }: { content: Content }) {
     .map((z) => ({ z, cov: z.cells.filter((c) => cells.has(c)).length / z.cells.length }))
     .sort((a, b) => Number(visited.has(b.z.slug)) - Number(visited.has(a.z.slug)) || b.cov - a.cov || a.z.name.localeCompare(b.z.name))
 
+  const coverage = useMemo(
+    () => Object.fromEntries(content.zones.map((z) => [z.slug, z.cells.filter((c) => cells.has(c)).length / z.cells.length])),
+    [cells, content.zones],
+  )
+  const names = useMemo(() => Object.fromEntries(content.zones.map((z) => [z.slug, z.name])), [content.zones])
+  const centres = useMemo(() => Object.fromEntries(content.zones.map((z) => [z.slug, centroid(z.cells)])), [content.zones])
+  const km = useMemo(() => accepted.reduce((s, f, i) => (i ? s + haversine(accepted[i - 1], f) : 0), 0) / 1000, [accepted])
+
+  // Compass: the nearest place you haven't found yet, from where you are now.
+  const here = accepted[accepted.length - 1]
+  const target = useMemo(() => {
+    if (!here) return null
+    let best: { slug: string; d: number } | null = null
+    for (const z of content.zones) {
+      if (visited.has(z.slug)) continue
+      const [lon, lat] = centres[z.slug]
+      const d = haversine(here, { lat, lon })
+      if (!best || d < best.d) best = { slug: z.slug, d }
+    }
+    if (!best) return null
+    const [lon, lat] = centres[best.slug]
+    return { ...best, deg: bearing(here, { lat, lon }) }
+  }, [here, visited, centres, content.zones])
+
   const rankIdx = RANKS.findLastIndex(([at]) => cells.size >= at)
   const [rankAt, rankName] = RANKS[rankIdx]
   const next = RANKS[rankIdx + 1]
@@ -188,7 +212,11 @@ function Explorer({ content }: { content: Content }) {
     seen.current = { zones: visited, rank: rankIdx }
     if (fresh.length) {
       const name = content.zones.find((z) => z.slug === fresh[fresh.length - 1])?.name ?? ''
-      setToast({ key: Date.now(), title: 'Place discovered', name: fresh.length > 1 ? `${name} and ${fresh.length - 1} more` : name })
+      setToast({
+        key: Date.now(),
+        title: `Place discovered, ${visited.size} of ${content.zones.length}`,
+        name: fresh.length > 1 ? `${name} and ${fresh.length - 1} more` : name,
+      })
     } else if (rankedUp) setToast({ key: Date.now(), title: 'New rank', name: rankName })
   }, [visited, rankIdx, rankName, content.zones])
   useEffect(() => {
@@ -205,12 +233,20 @@ function Explorer({ content }: { content: Content }) {
         type: 'FeatureCollection',
         features: content.zones.map((z) => ({ type: 'Feature', properties: { visited: visited.has(z.slug) }, geometry: z.geometry as GeoJSON.Geometry })),
       },
+      markers: {
+        type: 'FeatureCollection',
+        features: content.zones.map((z) => ({
+          type: 'Feature',
+          properties: { name: z.name, visited: visited.has(z.slug) },
+          geometry: { type: 'Point', coordinates: centres[z.slug] },
+        })),
+      },
       naive: naive ? cellsGeoJSON(naive) : null,
       track: accepted.length > 1 ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: accepted.map((f) => [f.lon, f.lat]) } } : null,
       raw: { type: 'FeatureCollection', features: raw.map((f) => ({ type: 'Feature', properties: { ok: okT.has(f.t) }, geometry: { type: 'Point', coordinates: [f.lon, f.lat] } })) },
       here: last ? [last.lon, last.lat] : null,
     }),
-    [cells, naive, accepted, raw, okT, last, visited, content.zones],
+    [cells, naive, accepted, raw, okT, last, visited, content.zones, centres],
   )
 
   const walkStatus = !('geolocation' in navigator) ? 'not available in this browser' : !walking ? 'idle' : gpsInfo || 'waiting for a fix'
@@ -246,15 +282,18 @@ function Explorer({ content }: { content: Content }) {
             >
               <i style={{ width: `${next ? (100 * (cells.size - rankAt)) / (next[0] - rankAt) : 100}%` }} />
             </div>
+            <p className="uncovered">
+              <span data-testid="pct">{pct.toFixed(2)}%</span> of the Dehradun map uncovered
+            </p>
           </div>
           <div className="stats">
             <div>
-              <strong data-testid="pct">{pct.toFixed(2)}%</strong>
-              <span>of the map</span>
-            </div>
-            <div>
               <strong data-testid="cells">{cells.size}</strong>
               <span>blocks cleared</span>
+            </div>
+            <div>
+              <strong data-testid="km">{km.toFixed(1)}</strong>
+              <span>km walked</span>
             </div>
             <div>
               <strong>
@@ -265,6 +304,8 @@ function Explorer({ content }: { content: Content }) {
             </div>
           </div>
         </header>
+
+        <Compass target={target && { name: names[target.slug], d: target.d, deg: target.deg }} done={visited.size === content.zones.length} />
 
         <div className="seg" role="group" aria-label="Play mode">
           {(['replay', 'walk'] as const).map((t) => (
@@ -359,7 +400,7 @@ function Explorer({ content }: { content: Content }) {
           <h2>
             Quests <span className="count">{Object.values(questDone).filter(Boolean).length} of {content.quests.length} complete</span>
           </h2>
-          <p className="hint">{loggedIn ? 'Progress from your synced walks.' : 'Sign in under Walk live to track quests. The server checks them, so they can’t be completed from a replay.'}</p>
+          <p className="hint">{loggedIn ? 'Progress from your synced walks.' : 'Ticks show places reached on this walk. Quests are completed by the server, so sign in under Walk live to earn them.'}</p>
           <ul className="quests">
             {content.quests.map((q) => (
               <li key={q.id} className={questDone[q.id] ? 'done' : ''}>
@@ -368,6 +409,19 @@ function Explorer({ content }: { content: Content }) {
                   {questDone[q.id] && <span className="sr-only"> (complete)</span>}
                 </strong>
                 <span>{q.description}</span>
+                <ul className="objectives">
+                  {q.rules.flatMap((r, i) => objectives(r).map((o, j) => ({ ...o, key: `${i}-${j}` }))).map((o) => {
+                    const met = o.cover === undefined ? visited.has(o.zone) : coverage[o.zone] >= o.cover
+                    return (
+                      <li key={o.key} className={met ? 'met' : ''}>
+                        {names[o.zone]}
+                        {o.cover !== undefined && ` ${Math.round(100 * coverage[o.zone])}% of ${Math.round(100 * o.cover)}%`}
+                        {o.note && ` (${o.note})`}
+                        {met && <span className="sr-only"> (done on this walk)</span>}
+                      </li>
+                    )
+                  })}
+                </ul>
               </li>
             ))}
           </ul>
@@ -414,6 +468,33 @@ function Account({ loggedIn, onChange }: { loggedIn: boolean; onChange: (v: bool
       {msg && <p className="error" role="alert">{msg}</p>}
     </form>
   )
+}
+
+function Compass({ target, done }: { target: { name: string; d: number; deg: number } | null; done: boolean }) {
+  if (done) return <p className="compass">Every place on the map is found.</p>
+  if (!target) return <p className="compass">Start a walk or replay one, and the compass points to the nearest place you haven’t found.</p>
+  const dist = target.d < 1000 ? `${Math.round(target.d / 10) * 10} m` : `${(target.d / 1000).toFixed(1)} km`
+  return (
+    <div className="compass">
+      <span className="needle" aria-hidden="true" style={{ rotate: `${target.deg}deg` }} />
+      <div>
+        <span className="compass-label">Nearest unexplored place</span>
+        <strong>{target.name}</strong>
+        <span className="compass-label">
+          {dist} to the {compassPoint(target.deg)}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+/** What a quest rule asks for, one line per place. */
+function objectives(r: Rule): { zone: string; cover?: number; note?: string }[] {
+  const mins = (s?: number) => (s && s > 60 ? `stay ${Math.round(s / 60)} min` : undefined)
+  if (r.type === 'sequence') return r.zones.map((zone, i) => ({ zone, note: i ? `then, within ${Math.round(r.within_s / 60)} min` : 'first' }))
+  if (r.type === 'zone_coverage') return [{ zone: r.zone, cover: r.min }]
+  if (r.type === 'time_window') return [{ zone: r.zone, note: `${r.start}–${r.end}` }]
+  return [{ zone: r.zone, note: mins(r.dwell_s) }]
 }
 
 function centroid(cells: string[]): [number, number] {
