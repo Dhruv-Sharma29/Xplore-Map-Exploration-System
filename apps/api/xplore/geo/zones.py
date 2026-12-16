@@ -1,7 +1,9 @@
+import math
 from dataclasses import dataclass, field
 from typing import Any
 
 import h3
+import shapely
 from shapely.geometry import shape
 from shapely.geometry.base import BaseGeometry
 
@@ -33,3 +35,19 @@ def zone_cells(geom: BaseGeometry, res: int = 10) -> set[int]:
 
 def coverage(zone_cell_set: set[int], explored: set[int]) -> float:
     return len(zone_cell_set & explored) / len(zone_cell_set) if zone_cell_set else 0.0
+
+
+# Check-ins use the zone grown by roughly one GPS error, so small zones (a single building,
+# a tower) can be checked into at all. ponytail: one margin for every zone; per-zone if needed.
+CHECKIN_MARGIN_M = 25.0
+
+
+def buffer_m(geom: BaseGeometry, metres: float) -> BaseGeometry:
+    """Buffer by metres via a local equirectangular projection (accurate at city scale)."""
+    k = (111_320 * math.cos(math.radians(geom.centroid.y)), 110_574.0)
+    in_m = shapely.transform(geom, lambda c: c * k)
+    return shapely.transform(in_m.buffer(metres), lambda c: c / k)
+
+
+def checkin_area(geom: BaseGeometry) -> BaseGeometry:
+    return buffer_m(geom, CHECKIN_MARGIN_M)

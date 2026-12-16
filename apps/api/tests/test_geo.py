@@ -11,7 +11,7 @@ from xplore.geo.filters import REANCHOR_AFTER, accuracy_filter, smooth, speed_fi
 from xplore.geo.fix import Fix, distance_m, haversine_m
 from xplore.geo.gpx import parse_gpx, to_gpx
 from xplore.geo.pipeline import accepted_fixes, filtered_cells, naive_cells
-from xplore.geo.zones import coverage, zone_cells, zone_from_feature
+from xplore.geo.zones import buffer_m, checkin_area, coverage, zone_cells, zone_from_feature
 
 # ---------- distance ----------
 
@@ -250,3 +250,16 @@ def test_single_fix_or_short_stay_is_not_a_checkin() -> None:
 def test_long_silence_splits_visit() -> None:
     fixes = [Fix(0, *ORIGIN), Fix(70, *ORIGIN), Fix(400, *ORIGIN), Fix(470, *ORIGIN)]
     assert len(detect_checkins(fixes, ZONE)) == 2
+
+
+def test_buffer_m_is_metric() -> None:
+    pt = Point(78.0419, 30.3243)
+    area_m2 = buffer_m(pt, 100).area * (111_320 * 0.8632) * 110_574
+    assert area_m2 == pytest.approx(3.1416 * 100**2, rel=0.02)
+
+
+def test_checkin_area_lets_tiny_zone_be_visited() -> None:
+    tower = Point(78.0419, 30.3243).buffer(0.00003)  # ~3 m
+    near = [Fix(i * 10.0, *offset(*ORIGIN, 12, 0), 5) for i in range(8)]
+    assert detect_checkins(near, tower) == []
+    assert len(detect_checkins(near, checkin_area(tower))) == 1

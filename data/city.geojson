@@ -1,0 +1,8 @@
+{
+ "type": "Feature",
+ "properties": {
+  "name": "Xplore study area",
+  "note": "Bounding box 30.27-30.41 N, 77.97-78.10 E from the v2 rebuild plan. Not an administrative boundary: no admin_level 7-9 boundary for Dehradun city was found in OSM via Overpass on 2026-12-16. Exploration % is measured against the H3 res-10 cells whose centres fall inside this box."
+ },
+ "geometry": {"type": "Polygon", "coordinates": [[[77.97, 30.27], [78.10, 30.27], [78.10, 30.41], [77.97, 30.41], [77.97, 30.27]]]}
+}
