@@ -30,3 +30,19 @@ bin/
 .DS_Store
 target/
 sqlite-jdbc.jar
+
+# v2
+.venv/
+__pycache__/
+*.pyc
+.coverage
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+node_modules/
+dist/
+.env
+*.local
+test-results/
+playwright-report/
