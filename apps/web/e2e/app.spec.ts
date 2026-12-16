@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 test('replaying a bundled sample lifts the fog and visits zones, with no API', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text())) // e.g. MapLibre worker failures
   await page.goto('/')
   await expect(page.getByTestId('map')).toBeVisible()
   await expect(page.getByTestId('cells')).toHaveText('0')

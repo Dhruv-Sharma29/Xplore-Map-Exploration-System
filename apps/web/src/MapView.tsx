@@ -1,5 +1,7 @@
 import { layers, namedFlavor } from '@protomaps/basemaps'
-import { addProtocol, Map as MLMap, NavigationControl, type GeoJSONSource } from 'maplibre-gl'
+import { addProtocol, Map as MLMap, NavigationControl, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl'
+// Point MapLibre at its worker explicitly: the bundler doesn't follow its internal worker URL.
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { Protocol } from 'pmtiles'
 import { useEffect, useRef } from 'react'
@@ -24,6 +26,7 @@ export default function MapView({ zones, data, focus }: { zones: Zone[]; data: L
 
   useEffect(() => {
     if (!protocolAdded) {
+      setWorkerUrl(workerUrl)
       addProtocol('pmtiles', new Protocol().tile)
       protocolAdded = true
     }
