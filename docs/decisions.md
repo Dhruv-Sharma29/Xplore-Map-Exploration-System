@@ -15,3 +15,4 @@ Small decisions made while building v2, mostly where something blocked the plan 
 | D9 | 2026-12-16 | PostGIS image `imresamu/postgis:17-3.5` (multi-arch) for Compose and tests. | `postgis/postgis` publishes amd64 only, which runs under emulation on Apple Silicon. |
 | D10 | 2026-12-16 | Raw-point TTL is enforced by a `DELETE` on each ingest, not a scheduled job. | One query, no extra infrastructure. Move it to a cron if ingest volume ever makes it slow. |
 | D11 | 2026-12-16 | The ingest re-reads the user's last 30 minutes of raw points as context. | The speed filter, gap fill and dwell detection then work across batch boundaries (a visit split over two uploads still counts). |
+| D12 | 2026-12-16 | The v1 Maven CI job (3-OS matrix) was replaced by the v2 workflow, keeping its concurrency, permissions and timeout settings. | v1 is preserved at the `v1.0-javafx` tag; its Java files are removed in the final docs phase. |
