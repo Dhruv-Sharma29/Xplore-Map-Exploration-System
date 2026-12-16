@@ -1,0 +1,39 @@
+{
+ "type": "Feature",
+ "properties": {
+  "slug": "mindrolling-shrine",
+  "name": "Mindrolling (Shedra) College's Shrine",
+  "osm_id": "way/1416315508",
+  "osm_name": "Mindrolling (Shedra) College\u2019s Shrine",
+  "geometry": "osm",
+  "source": "\u00a9 OpenStreetMap contributors, ODbL",
+  "fetched": "2026-12-16"
+ },
+ "geometry": {
+  "type": "Polygon",
+  "coordinates": [
+   [
+    [
+     77.9957016,
+     30.2592584
+    ],
+    [
+     77.9955025,
+     30.2590327
+    ],
+    [
+     77.9957619,
+     30.2588546
+    ],
+    [
+     77.9959635,
+     30.2590707
+    ],
+    [
+     77.9957016,
+     30.2592584
+    ]
+   ]
+  ]
+ }
+}

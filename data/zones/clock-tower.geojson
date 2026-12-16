@@ -1,0 +1,47 @@
+{
+ "type": "Feature",
+ "properties": {
+  "slug": "clock-tower",
+  "name": "Ghanta Ghar (Clock Tower)",
+  "osm_id": "way/1556686564",
+  "osm_name": "Ghanta Ghar",
+  "geometry": "osm",
+  "source": "\u00a9 OpenStreetMap contributors, ODbL",
+  "fetched": "2026-12-16"
+ },
+ "geometry": {
+  "type": "Polygon",
+  "coordinates": [
+   [
+    [
+     78.0418707,
+     30.3243499
+    ],
+    [
+     78.0418932,
+     30.3243333
+    ],
+    [
+     78.0418877,
+     30.3243082
+    ],
+    [
+     78.0418598,
+     30.3242997
+    ],
+    [
+     78.0418374,
+     30.3243164
+    ],
+    [
+     78.0418428,
+     30.3243414
+    ],
+    [
+     78.0418707,
+     30.3243499
+    ]
+   ]
+  ]
+ }
+}

@@ -1,0 +1,55 @@
+{
+ "type": "Feature",
+ "properties": {
+  "slug": "gandhi-park",
+  "name": "Mahatma Gandhi Park",
+  "osm_id": "way/104356534",
+  "osm_name": "Mahatma Gandhi Park",
+  "geometry": "osm",
+  "source": "\u00a9 OpenStreetMap contributors, ODbL",
+  "fetched": "2026-12-16"
+ },
+ "geometry": {
+  "type": "Polygon",
+  "coordinates": [
+   [
+    [
+     78.0471152,
+     30.3264125
+    ],
+    [
+     78.0471218,
+     30.3259841
+    ],
+    [
+     78.0461076,
+     30.3245495
+    ],
+    [
+     78.0445593,
+     30.3255901
+    ],
+    [
+     78.0444797,
+     30.3258278
+    ],
+    [
+     78.0448836,
+     30.3265092
+    ],
+    [
+     78.0455935,
+     30.3273755
+    ],
+    [
+     78.0459852,
+     30.3273755
+    ],
+    [
+     78.0471152,
+     30.3264125
+    ]
+   ]
+  ]
+ }
+}

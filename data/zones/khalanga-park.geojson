@@ -1,0 +1,47 @@
+{
+ "type": "Feature",
+ "properties": {
+  "slug": "khalanga-park",
+  "name": "Khalanga Park",
+  "osm_id": "way/621566708",
+  "osm_name": "Khalanga Park",
+  "geometry": "osm",
+  "source": "\u00a9 OpenStreetMap contributors, ODbL",
+  "fetched": "2026-12-16"
+ },
+ "geometry": {
+  "type": "Polygon",
+  "coordinates": [
+   [
+    [
+     78.067954,
+     30.3367866
+    ],
+    [
+     78.0674418,
+     30.336969
+    ],
+    [
+     78.0672629,
+     30.3365164
+    ],
+    [
+     78.067767,
+     30.3362778
+    ],
+    [
+     78.0679134,
+     30.3365199
+    ],
+    [
+     78.0678239,
+     30.3365585
+    ],
+    [
+     78.067954,
+     30.3367866
+    ]
+   ]
+  ]
+ }
+}
