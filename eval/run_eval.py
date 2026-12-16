@@ -19,20 +19,19 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps/api"))
 sys.path.insert(0, str(ROOT / "eval"))
 
-import h3  # noqa: E402
-import matplotlib  # noqa: E402
+import h3
+import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-from shapely.geometry import LineString, Polygon, shape  # noqa: E402
-from synth import Noise, load_zones, simulate  # noqa: E402
-
-from xplore.geo.cells import cell_area_m2  # noqa: E402
-from xplore.geo.checkins import detect_checkins, naive_checkins  # noqa: E402
-from xplore.geo.fix import Fix  # noqa: E402
-from xplore.geo.gpx import parse_gpx  # noqa: E402
-from xplore.geo.pipeline import accepted_fixes, filtered_cells, naive_cells  # noqa: E402
-from xplore.geo.zones import checkin_area  # noqa: E402
+import matplotlib.pyplot as plt
+from shapely.geometry import LineString, Polygon, shape
+from synth import Noise, load_zones, simulate
+from xplore.geo.cells import cell_area_m2
+from xplore.geo.checkins import detect_checkins, naive_checkins
+from xplore.geo.fix import Fix
+from xplore.geo.gpx import parse_gpx
+from xplore.geo.pipeline import accepted_fixes, filtered_cells, naive_cells
+from xplore.geo.zones import checkin_area
 
 OUT = ROOT / "eval/results"
 BUFFER_M = 30.0
@@ -59,9 +58,7 @@ class Truth:
         self.route_cells = set()
         for i in range(int(line.length // 2) + 1):
             p = line.interpolate(i * 2)
-            self.route_cells.add(
-                h3.latlng_to_cell(p.y / self.local.ky, p.x / self.local.kx, res)
-            )
+            self.route_cells.add(h3.latlng_to_cell(p.y / self.local.ky, p.x / self.local.kx, res))
         # cells touching the 30 m buffer count as "on route": revealing them is not false
         buf = line.buffer(BUFFER_M)
         k = 1 if res <= 10 else 2
@@ -69,9 +66,7 @@ class Truth:
         self.on_route = {
             c
             for c in cand
-            if Polygon(
-                [self.local.xy(la, lo) for la, lo in h3.cell_to_boundary(c)]
-            ).intersects(buf)
+            if Polygon([self.local.xy(la, lo) for la, lo in h3.cell_to_boundary(c)]).intersects(buf)
         }
 
     def score(self, explored_int: set[int]) -> dict:
@@ -96,16 +91,22 @@ def area(zones: dict, slug: str):
 
 
 def checkin_truth(meta: dict, zones: dict) -> tuple[set[str], set[str]]:
-    """(zones really visited, zones only passed through), from the CLEAN positions.
+    """(zones really visited, zones only passed through).
+
+    Real traces: visits are hand-labelled in the truth file. Synthetic traces: computed from
+    the CLEAN positions, as below.
 
     A visit uses the same definition as the detector, applied to noise-free truth: >= 60 s
     inside the check-in area at walking pace or slower. So a walk through a zone counts, a
     ride along a corridor does not, and a ride with a stop does.
     """
+    line = LineString([(lo, la) for la, lo in meta["route"]])
+    if not meta.get("synthetic"):
+        visits = set(meta["visits"])
+        return visits, {s for s in zones if area(zones, s).intersects(line)} - visits
     true = true_positions(meta)
     clean = [Fix(t, la, lo, None) for t, la, lo in true]
     real, passed = set(), set()
-    line = LineString([(lo, la) for la, lo in meta["route"]])
     for slug in zones:
         a = area(zones, slug)
         if not a.intersects(line):
@@ -119,9 +120,7 @@ def checkin_truth(meta: dict, zones: dict) -> tuple[set[str], set[str]]:
 def true_positions(meta: dict) -> list[tuple[float, float, float]]:
     """Re-run the (deterministic) simulator to recover the clean positions of a trace."""
     sc, route = meta["scenario"], [tuple(p) for p in meta["route"]]
-    noise = Noise(
-        **{k: tuple(v) if isinstance(v, list) else v for k, v in meta["noise"].items()}
-    )
+    noise = Noise(**{k: tuple(v) if isinstance(v, list) else v for k, v in meta["noise"].items()})
     stops = sc["stops"]
     _, true = simulate(
         route,
@@ -147,7 +146,7 @@ def evaluate(traces, zones, res: int, max_acc: float, smooth_w: int) -> dict:
     rows, ck = [], {"naive": [0, 0, 0], "filtered": [0, 0, 0]}  # [tp, fn, drive_by_fp]
     for name, fixes, meta in traces:
         t = Truth(meta["route"], res)
-        mode = meta["scenario"]["mode"]
+        mode = meta["scenario"]["mode"] if meta.get("synthetic") else meta["mode"]
         n = t.score(naive_cells(fixes, res))
         f = t.score(filtered_cells(fixes, res, mode, max_acc, smooth_w))
         rows.append(
@@ -252,33 +251,39 @@ def pct(x: float) -> str:
     return f"{100 * x:.1f}%"
 
 
-def main() -> None:
-    OUT.mkdir(exist_ok=True)
-    zones = load_zones()
-    tuning, heldout = load_split("tuning"), load_split("heldout")
-    if any(not n.startswith("synthetic_") for n, _, _ in tuning + heldout):
-        sys.exit("Real traces found: report them separately from synthetic ones.")
-
-    acc, sw, grid = tune(tuning, zones)
-    res10 = evaluate(heldout, zones, 10, acc, sw)
-    res11 = evaluate(heldout, zones, 11, acc, sw)
-    noise = curves(heldout, acc, sw)
-
-    s, c = res10["summary"], res10["checkins"]
-    red = 1 - s["filtered"]["false_ha_per_km"] / s["naive"]["false_ha_per_km"]
-    lines = [
-        "# Evaluation results: SYNTHETIC traces",
-        "",
+CAVEAT = {
+    "synthetic": [
         "> **Synthetic.** Routes follow real OSM streets in Dehradun, but the GPS noise is",
         "> simulated (Gaussian jitter, jumps, dropouts). These numbers show the pipeline",
         "> behaves as designed on a known noise model. They are **not** evidence about real",
         "> phones in Dehradun. Real recordings will replace them (docs/TODO-OWNER.md).",
+    ],
+    "real": [
+        "> **Real recordings** by the developer on their own phone. Truth routes were drawn by",
+        "> hand afterwards and visits were labelled by hand, so they carry human error. A",
+        "> handful of traces from one phone is not a population: treat these as a case study.",
+    ],
+}
+
+
+def report(kind: str, tuning: list, heldout: list, zones: dict) -> None:
+    acc, sw, grid = tune(tuning, zones)
+    res10 = evaluate(heldout, zones, 10, acc, sw)
+    res11 = evaluate(heldout, zones, 11, acc, sw)
+    noise = curves(heldout, acc, sw) if kind == "synthetic" else {}
+
+    s, c = res10["summary"], res10["checkins"]
+    red = 1 - s["filtered"]["false_ha_per_km"] / s["naive"]["false_ha_per_km"]
+    lines = [
+        f"# Evaluation results: {kind.upper()} traces",
         "",
-        f"Traces: {len(tuning)} tuning, {len(heldout)} heldout (synthetic).",
+        *CAVEAT[kind],
+        "",
+        f"Traces: {len(tuning)} tuning, {len(heldout)} heldout ({kind}).",
         f"Tuned on the tuning split only: max accuracy = "
         f"{'none' if acc > 1e8 else f'{acc:.0f} m'}, smoothing window = {sw}.",
         "",
-        "## Headline (heldout, synthetic, H3 res 10)",
+        f"## Headline (heldout, {kind}, H3 res 10)",
         "",
         "| Metric | Naive | Filtered |",
         "|---|---|---|",
@@ -293,7 +298,7 @@ def main() -> None:
         f"{100 * (s['naive']['missed'] - s['filtered']['missed']):+.1f} pp "
         f"(plan target: lose ≤ 10 pp).",
         "",
-        "## Per trace (heldout, synthetic, res 10)",
+        f"## Per trace (heldout, {kind}, res 10)",
         "",
         "| Trace | Mode | km | False ha/km naive | filtered | Missed naive | filtered |",
         "|---|---|---|---|---|---|---|",
@@ -308,7 +313,7 @@ def main() -> None:
     s11 = res11["summary"]
     lines += [
         "",
-        "## H3 resolution (heldout, synthetic, filtered pipeline)",
+        f"## H3 resolution (heldout, {kind}, filtered pipeline)",
         "",
         "| Res | Avg cell area | False reveal (ha/km) | Missed | Cells revealed (mean) |",
         "|---|---|---|---|---|",
@@ -321,7 +326,7 @@ def main() -> None:
         f"false {s11['naive']['false_ha_per_km']:.2f} ha/km, missed "
         f"{pct(s11['naive']['missed'])}.",
         "",
-        "## Tuning grid (tuning split, synthetic, res 10)",
+        f"## Tuning grid (tuning split, {kind}, res 10)",
         "",
         "| Max accuracy | Smooth | False ha/km | Missed | Naive missed |",
         "|---|---|---|---|---|",
@@ -331,22 +336,28 @@ def main() -> None:
         lines.append(f"| {a} | {g[1]} | {g[2]:.2f} | {pct(g[3])} | {pct(g[4])} |")
     lines += [
         "",
-        "## Noise robustness (heldout routes, synthetic, 3 seeds each)",
-        "",
-        "![sigma](synthetic_noise_sigma_m.png)",
-        "",
-        "![jumps](synthetic_noise_jump_rate.png)",
+    ]
+    if noise:
+        lines += [
+            "",
+            "## Noise robustness (heldout routes, synthetic, 3 seeds each)",
+            "",
+            "![sigma](synthetic_noise_sigma_m.png)",
+            "",
+            "![jumps](synthetic_noise_jump_rate.png)",
+        ]
+    lines += [
         "",
         "Definitions: a revealed cell is *false* if it doesn't touch a 30 m buffer around the",
         "true route; *missed* is the share of cells the true route passes through that were not",
         "revealed. A *drive-by* is a detected check-in at a zone the route only passed through.",
         "",
     ]
-    (OUT / "synthetic_results.md").write_text("\n".join(lines))
-    (OUT / "synthetic_results.json").write_text(
+    (OUT / f"{kind}_results.md").write_text("\n".join(lines))
+    (OUT / f"{kind}_results.json").write_text(
         json.dumps(
             {
-                "synthetic": True,
+                "synthetic": kind == "synthetic",
                 "tuned": {"max_accuracy_m": acc, "smooth_window": sw},
                 "res10": res10,
                 "res11": res11,
@@ -357,7 +368,27 @@ def main() -> None:
             default=float,
         )
     )
-    print("\n".join(lines[9:24]))
+    print("\n".join(lines[: lines.index("## Per trace " + f"(heldout, {kind}, res 10)")]))
+
+
+def main() -> None:
+    OUT.mkdir(exist_ok=True)
+    zones = load_zones()
+    for kind in ("synthetic", "real"):
+        tuning = [t for t in load_split("tuning") if is_synthetic(t) == (kind == "synthetic")]
+        heldout = [t for t in load_split("heldout") if is_synthetic(t) == (kind == "synthetic")]
+        if tuning and heldout:
+            report(kind, tuning, heldout, zones)
+        elif tuning or heldout:
+            print(
+                f"{kind}: need traces in both tuning/ and heldout/ (have "
+                f"{len(tuning)} and {len(heldout)}); skipped"
+            )
+
+
+def is_synthetic(trace: tuple) -> bool:
+    name, _, meta = trace
+    return bool(name.startswith("synthetic_") and meta.get("synthetic"))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,8 @@
+# Repo-wide ruff settings for the scripts outside apps/api (eval/, data/zones/, apps/web/scripts/).
+extend = "apps/api/pyproject.toml"
+
+[lint.per-file-ignores]
+# these scripts put apps/api on sys.path before importing xplore
+"eval/*.py" = ["E402"]
+"data/zones/*.py" = ["E402"]
+"apps/web/scripts/*.py" = ["E402"]

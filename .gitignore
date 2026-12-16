@@ -1,37 +1,9 @@
-### IntelliJ IDEA ###
-out/
-!**/src/main/**/out/
-!**/src/test/**/out/
-.kotlin
-
-### Eclipse ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
-bin/
-!**/src/main/**/bin/
-!**/src/test/**/bin/
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
-
-### VS Code ###
-.vscode/
-
-### Mac OS ###
+# OS / editors
 .DS_Store
-target/
-sqlite-jdbc.jar
+.vscode/
+.idea/
 
-# v2
+# Python
 .venv/
 __pycache__/
 *.pyc
@@ -40,10 +12,16 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .hypothesis/
+
+# Node / web
 node_modules/
 dist/
-.env
-*.local
 test-results/
 playwright-report/
+
+# Secrets and local config
+.env
+*.local
+
+# Re-fetchable caches
 eval/.cache/

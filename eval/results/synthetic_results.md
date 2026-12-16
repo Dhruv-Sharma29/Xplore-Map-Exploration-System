@@ -52,6 +52,7 @@ Res 11 uses min_hits = 2 (plan §5.1). Naive at res 11 for reference: false 1.92
 | none | 1 | 0.00 | 12.4% | 3.5% |
 | none | 3 | 0.04 | 8.1% | 3.5% |
 
+
 ## Noise robustness (heldout routes, synthetic, 3 seeds each)
 
 ![sigma](synthetic_noise_sigma_m.png)

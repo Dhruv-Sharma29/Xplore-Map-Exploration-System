@@ -16,7 +16,6 @@ sys.path.insert(0, str(ROOT / "apps/api"))
 
 import h3  # noqa: E402
 from shapely.geometry import mapping  # noqa: E402
-
 from xplore.content import load_content  # noqa: E402
 from xplore.geo.checkins import detect_checkins  # noqa: E402
 from xplore.geo.filters import DEFAULT_MAX_ACCURACY_M  # noqa: E402
