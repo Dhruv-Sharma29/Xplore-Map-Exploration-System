@@ -29,7 +29,7 @@ These need you: your phone, your feet, your accounts, or your decision. Everythi
 
 ## 2. Test background GPS and Wake Lock on your phone (ADR-0002 revisit trigger)
 
-1. Get the app onto the phone over **HTTPS** (GPS, Wake Lock and the service worker are all blocked on plain `http://<laptop-ip>`). Either deploy (step 4), or tunnel the production build from your laptop:
+1. Open https://xplore-virid.vercel.app on the phone. To test unpushed changes instead, you need **HTTPS** too (GPS, Wake Lock and the service worker are blocked on plain `http://<laptop-ip>`), so tunnel the production build from your laptop:
    ```bash
    brew install cloudflared
    cd apps/web && npm run build && npm run preview      # serves on :4173, leave it running
@@ -52,7 +52,7 @@ These need you: your phone, your feet, your accounts, or your decision. Everythi
 
 ## 4. Deploy (accounts, environment variables, secrets)
 
-Nothing has been deployed and no accounts were created.
+The web app is live at https://xplore-virid.vercel.app (Vercel project `xplore`, linked to this repo, so every push to `main` redeploys). The API and database are not deployed yet, so set `VITE_API_URL` in Vercel once they are.
 
 1. **Web (static):** Vercel, Netlify or Cloudflare Pages, with root directory `apps/web`. Not GitHub Pages: it serves a project repo under `/<repo>/`, and the app loads `/sw.js`, `/content.json` and the tiles from the site root. Build command `npm run build`, output `apps/web/dist`. Set `VITE_API_URL` to the API's public URL. The PMTiles file is served as a static asset and the host must support HTTP range requests (all of these do).
 2. **API + DB:** a host that runs a Docker image plus managed Postgres **with PostGIS** (for example Render, Railway, Fly.io + a PostGIS add-on, or Supabase/Neon for the DB, where PostGIS is available as an extension). Check current free tiers when you get there, because they change often.
@@ -64,21 +64,15 @@ Nothing has been deployed and no accounts were created.
 5. Add rate limiting at the host or reverse proxy before sharing the link widely (see `docs/privacy.md`).
 6. Put the live link at the top of `README.md` and in the GitHub repo's About box.
 
-## 5. Push the commits and the `v1.0-javafx` tag (only when you say so)
+## 5. Push the `v1.0-javafx` tag (optional)
 
-Everything is committed locally on `main`. Nothing has been pushed. When you're ready:
-
-```bash
-git push origin main
-```
+`main` is pushed and CI passes on GitHub. The tag marking the last v1 commit (`dfde817`) exists only locally. To publish it:
 
 ```bash
 git push origin v1.0-javafx
 ```
 
-CI (`.github/workflows/ci.yml`) runs on the first push. The workflow has never run on GitHub, so watch the first run. Before pushing you may want to squash or reword commits. Ask and I'll prepare it.
-
 ## 6. Small follow-ups worth doing
 
-- Tell Arnav Chauhan (v1 co-author) that v2 replaces the code on `main`. v1 stays at the `v1.0-javafx` tag.
+- Tell Arnav Chauhan (v1 co-author) that v2 replaces the code on `main`. v1 stays in the history at commit `dfde817`.
 - Robber's Cave, Tapkeshwar and Maldevta exist in OSM only as points. Drawing their areas in OSM (https://www.openstreetmap.org/edit) and re-running `data/zones/fetch_zones.py` would add them as real zones, and would be a real OSM contribution.

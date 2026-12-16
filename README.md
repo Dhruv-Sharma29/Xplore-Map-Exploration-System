@@ -2,9 +2,9 @@
 
 **Lift the fog over Dehradun, one block at a time.** A location-based exploration game for students new to the city: real GPS, a real map, fog of war on an H3 hex grid, and a GPS-noise pipeline measured against a naive baseline.
 
-![Replaying a synthetic walk from the Railway Station to Paltan Bazaar: kept fixes in blue, rejected in red, naive-pipeline extra cells as red dashes](docs/media/replay.gif)
+![Replaying a synthetic walk from the Railway Station to Paltan Bazaar: blocks clear through the fog, the compass points to the nearest unfound place, kept fixes in blue, rejected in red, and the extra cells an unfiltered tracker would reveal as red dashes](docs/media/replay.gif)
 
-**Live demo:** not deployed yet (see [docs/TODO-OWNER.md](docs/TODO-OWNER.md)). Run it locally in two commands (below). Replay mode needs no backend.
+**Play it:** [xplore-virid.vercel.app](https://xplore-virid.vercel.app). Replay and live walk mode work in any browser. Sign-in and sync need the API, which isn't deployed yet (see [docs/TODO-OWNER.md](docs/TODO-OWNER.md)).
 
 ---
 
@@ -17,6 +17,16 @@ Fog-of-war exploration apps already exist and are mature (Fog of World, FogMap, 
 3. **Works in any phone browser.** Every polished fog app found is iPhone-only.
 
 The target user (first- and second-year students who moved to Dehradun) is an **assumption from desk research**. No user interviews have been done yet. See the [PRD](docs/PRD.md).
+
+## How it plays
+
+- **Fog of war.** Dehradun starts under cloud. Every H3 block you walk through clears, and the edge of what you've uncovered glows as your frontier.
+- **Places to discover.** 20 real places hide in the fog as **?** markers. Spend a minute in one at walking pace and it's discovered and named on your map.
+- **A compass, not a route.** The HUD points to the nearest place you haven't found, with its distance and direction. You choose how to get there.
+- **Ranks.** Cleared blocks raise your rank from Newcomer through Wanderer, Explorer, Pathfinder and Surveyor to Cartographer (Dehradun is home to the Survey of India).
+- **Quests.** 13 quests, each listing the places it needs: visit two in order within an hour, cover half of Rajpur Road, reach Parade Ground before 8 am. The server checks them, so they can't be faked from a replay.
+
+The design choices behind this (hinting at what the fog hides, a compass over hand-holding markers, celebrating only real discoveries, 1–3 km sessions) are drawn from exploration-game writing and location-based game research. They are design inputs, not results Xplore has measured.
 
 ## Results (synthetic)
 
@@ -85,15 +95,15 @@ API docs at http://localhost:8000/docs.
 |---|---|---|
 | Geo-core + quests (pytest, hypothesis) | 48 | `cd apps/api && uv run pytest tests/test_geo.py tests/test_quests.py` |
 | API integration (real PostGIS) | 10 | `XPLORE_TEST_DATABASE_URL=postgresql+asyncpg://… uv run pytest tests/integration` |
-| Web unit (vitest, incl. Python parity) | 6 | `cd apps/web && npm test` |
+| Web unit (vitest, incl. Python parity) | 7 | `cd apps/web && npm test` |
 | End-to-end (Playwright) | 4 (1 needs the API) | `npm run build && npx playwright test` |
 | Evaluation | — | `apps/api/.venv/bin/python eval/run_eval.py` |
 
-CI (`.github/workflows/ci.yml`): ruff, mypy, tsc, unit, integration against a PostGIS service container, build, e2e. It hasn't run on GitHub yet because nothing has been pushed.
+CI (`.github/workflows/ci.yml`) runs on every push: ruff, mypy, tsc, unit, integration against a PostGIS service container, build, e2e.
 
 ## v1 → v2
 
-v1 (kept at tag [`v1.0-javafx`](../../tree/v1.0-javafx)) was a JavaFX classroom prototype. A review of it found:
+v1 (kept in the history at [`dfde817`](../../tree/dfde817)) was a JavaFX classroom prototype. A review of it found:
 
 | v1 | v2 |
 |---|---|
@@ -104,7 +114,7 @@ v1 (kept at tag [`v1.0-javafx`](../../tree/v1.0-javafx)) was a JavaFX classroom 
 | Quests were labels with a progress bar stuck at 0% | YAML quests, a pure rule engine, server-side progress, badges |
 | Nothing persisted between launches | Progress stored per user, synced across devices |
 | Two infinite non-daemon threads, data races, fog slowing down over time | Stateless pipeline, no background threads |
-| 1 test | 64 tests plus 4 e2e, CI across lint, types, unit, integration and e2e |
+| 1 test | 65 tests plus 4 e2e, CI across lint, types, unit, integration and e2e |
 
 Worth keeping from v1: its careful salted PBKDF2 password migration. v2 uses a maintained auth library (FastAPI-Users) instead of hand-rolled crypto.
 
@@ -112,6 +122,7 @@ Worth keeping from v1: its careful salted PBKDF2 password migration. v2 uses a m
 
 - **Arnav Chauhan**: co-author of Xplore v1.
 - Map data and zones © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. Basemap tiles built by [Protomaps](https://protomaps.com) from OpenStreetMap.
+- [Rajdhani](https://fonts.google.com/specimen/Rajdhani) by the Indian Type Foundry (SIL Open Font License), bundled via Fontsource.
 - [H3](https://h3geo.org) (Uber), [MapLibre GL JS](https://maplibre.org), [FastAPI](https://fastapi.tiangolo.com), [PostGIS](https://postgis.net).
 
 ## Licence
