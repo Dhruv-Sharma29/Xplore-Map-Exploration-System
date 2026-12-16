@@ -1,0 +1,10 @@
+{
+  "name": "Xplore · Dehradun",
+  "short_name": "Xplore",
+  "description": "Lift the fog over Dehradun, one block at a time.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1d2433",
+  "icons": [{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]
+}

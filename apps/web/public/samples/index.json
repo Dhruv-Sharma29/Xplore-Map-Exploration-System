@@ -1,0 +1,6 @@
+[
+  {"file": "synthetic_walk_clocktower_paltan.gpx", "label": "Walk: Clock Tower → Paltan Bazaar (synthetic)", "mode": "walk"},
+  {"file": "synthetic_walk_railway_paltan.gpx", "label": "Walk: Railway Station → Paltan Bazaar (synthetic)", "mode": "walk"},
+  {"file": "synthetic_walk_fri_doonschool.gpx", "label": "Walk: FRI → Doon School (synthetic)", "mode": "walk"},
+  {"file": "synthetic_ride_clocktower_pacificmall.gpx", "label": "Ride: Clock Tower → Pacific Mall (synthetic)", "mode": "ride"}
+]
