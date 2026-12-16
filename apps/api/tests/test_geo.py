@@ -197,7 +197,8 @@ def test_filtered_res11_needs_two_hits_by_default() -> None:
 
 def test_accepted_fixes_chain() -> None:
     fixes = straight_walk(5) + [Fix(1_700_000_100, *ORIGIN, 99)]
-    assert accepted_fixes(fixes) == straight_walk(5)
+    assert accepted_fixes(fixes, smooth_window=1) == straight_walk(5)
+    assert [f.t for f in accepted_fixes(fixes)] == [f.t for f in straight_walk(5)]
 
 
 # ---------- zones ----------
@@ -263,3 +264,11 @@ def test_checkin_area_lets_tiny_zone_be_visited() -> None:
     near = [Fix(i * 10.0, *offset(*ORIGIN, 12, 0), 5) for i in range(8)]
     assert detect_checkins(near, tower) == []
     assert len(detect_checkins(near, checkin_area(tower))) == 1
+
+
+def test_riding_along_a_long_zone_is_not_a_checkin() -> None:
+    corridor = box(78.03, 30.3238, 78.06, 30.3248)  # ~3 km long, ~100 m wide
+    ride = straight_walk(150, step_m=10, dt=1)  # 36 km/h for 150 s inside
+    assert detect_checkins(ride, corridor) == []
+    stroll = straight_walk(40, step_m=2.5, dt=2)  # walking pace for 78 s
+    assert len(detect_checkins(stroll, corridor)) == 1

@@ -137,8 +137,9 @@ async def test_checkin_spans_batches(client: Any) -> None:
     assert r1["checkins"] == []
     b2 = {"batch_id": str(uuid.uuid4()), "points": stay(5, t0 + 50)}  # visit now spans 90 s
     r2 = (await client.post("/batches", json=b2, headers=h)).json()
-    # Paltan Bazaar starts at the Clock Tower, so standing there checks into both
-    assert {c["zone"] for c in r2["checkins"]} == {"clock-tower", "paltan-bazaar"}
+    # Paltan Bazaar and Rajpur Road both start at the Clock Tower, so standing there counts
+    # as a visit to all three
+    assert {c["zone"] for c in r2["checkins"]} == {"clock-tower", "paltan-bazaar", "rajpur-road"}
     progress = (await client.get("/me/progress", headers=h)).json()
     clock = next(z for z in progress["zones"] if z["slug"] == "clock-tower")
     assert clock["checked_in"] and clock["coverage"] == 1.0

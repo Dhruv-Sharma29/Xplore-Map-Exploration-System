@@ -4,11 +4,15 @@ from shapely.geometry import Point
 from shapely.geometry.base import BaseGeometry
 from shapely.prepared import prep
 
-from xplore.geo.fix import Fix
+from xplore.geo.filters import MAX_SPEED_MS
+from xplore.geo.fix import Fix, distance_m
 
 MIN_FIXES = 2
 MIN_DWELL_S = 60.0
 MAX_GAP_S = 120.0  # a longer silence inside the zone ends the visit
+# A visit must also be at walking pace or slower (net displacement / time), so riding along a
+# long zone such as a road corridor for a minute is not a check-in. Found by the eval harness.
+MAX_NET_SPEED_MS = MAX_SPEED_MS["walk"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,14 +31,21 @@ def detect_checkins(
     min_fixes: int = MIN_FIXES,
     min_dwell_s: float = MIN_DWELL_S,
     max_gap_s: float = MAX_GAP_S,
+    max_net_speed_ms: float = MAX_NET_SPEED_MS,
 ) -> list[Checkin]:
-    """Visits with >= min_fixes consecutive fixes inside the zone spanning >= min_dwell_s."""
+    """Visits: >= min_fixes consecutive fixes inside the zone spanning >= min_dwell_s, at no
+    more than walking pace overall."""
     inside = prep(geom)
     out: list[Checkin] = []
     run: list[Fix] = []
 
     def close() -> None:
-        if len(run) >= min_fixes and run[-1].t - run[0].t >= min_dwell_s:
+        dwell = run[-1].t - run[0].t if run else 0.0
+        if (
+            len(run) >= min_fixes
+            and dwell >= min_dwell_s
+            and distance_m(run[0], run[-1]) <= max_net_speed_ms * dwell
+        ):
             out.append(Checkin(run[0].t, run[-1].t))
         run.clear()
 
@@ -51,4 +62,4 @@ def detect_checkins(
 
 def naive_checkins(fixes: list[Fix], geom: BaseGeometry) -> list[Checkin]:
     """Baseline: any single fix inside the zone counts (what v1 effectively did)."""
-    return detect_checkins(fixes, geom, min_fixes=1, min_dwell_s=0)
+    return detect_checkins(fixes, geom, min_fixes=1, min_dwell_s=0, max_net_speed_ms=float("inf"))

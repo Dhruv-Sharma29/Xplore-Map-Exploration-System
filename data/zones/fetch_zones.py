@@ -53,11 +53,20 @@ POLYGONS = {
     ),
     "doon-school": ("The Doon School", "way/158385701", None),
 }
+# slug: (name, Overpass tag filter, bbox). In OSM the main Rajpur Road is named
+# "Rajpur-Mussoorie Road"; the bbox stops it at Rajpur, before the climb to Mussoorie.
 CORRIDORS = {
-    "paltan-bazaar": ("Paltan Bazaar corridor", '"name"~"^Paltan Bazar"'),
-    "rajpur-road": ("Rajpur Road corridor", '"name"="Rajpur Road"'),
+    "paltan-bazaar": (
+        "Paltan Bazaar corridor",
+        '"name"~"^Paltan Bazar"',
+        "30.30,78.02,30.34,78.06",
+    ),
+    "rajpur-road": (
+        "Rajpur Road corridor",
+        '"name"~"^Rajpur(-Mussoorie)? Road$"',
+        "30.320,78.035,30.390,78.075",
+    ),
 }
-CORRIDOR_BBOX = "30.30,78.02,30.42,78.11"
 
 
 def overpass(query: str) -> dict:
@@ -117,10 +126,10 @@ def main() -> None:
             props["note"] = note
         write(slug, element_polygon(el), props)
 
-    for slug, (name, name_filter) in CORRIDORS.items():
-        ways = overpass(
-            f'[out:json][timeout:120];way["highway"][{name_filter}]({CORRIDOR_BBOX});out geom;'
-        )["elements"]
+    for slug, (name, name_filter, bbox) in CORRIDORS.items():
+        ways = overpass(f'[out:json][timeout:120];way["highway"][{name_filter}]({bbox});out geom;')[
+            "elements"
+        ]
         lines = unary_union(
             [LineString([(p["lon"], p["lat"]) for p in w["geometry"]]) for w in ways]
         )

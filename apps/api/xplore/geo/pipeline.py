@@ -2,6 +2,10 @@ from xplore.geo.cells import explore_cells
 from xplore.geo.filters import DEFAULT_MAX_ACCURACY_M, accuracy_filter, smooth, speed_filter
 from xplore.geo.fix import Fix
 
+# Set from the eval tuning split (eval/results/synthetic_results.md); the web client reads the
+# same values from content.json so replay matches the server.
+DEFAULT_SMOOTH_WINDOW = 3
+
 
 def naive_cells(fixes: list[Fix], res: int = 10) -> set[int]:
     """Baseline: reveal every raw fix and interpolate across every gap."""
@@ -12,7 +16,7 @@ def accepted_fixes(
     fixes: list[Fix],
     mode: str = "walk",
     max_accuracy_m: float = DEFAULT_MAX_ACCURACY_M,
-    smooth_window: int = 1,
+    smooth_window: int = DEFAULT_SMOOTH_WINDOW,
     anchor: Fix | None = None,
 ) -> list[Fix]:
     return smooth(speed_filter(accuracy_filter(fixes, max_accuracy_m), mode, anchor), smooth_window)
@@ -23,7 +27,7 @@ def filtered_cells(
     res: int = 10,
     mode: str = "walk",
     max_accuracy_m: float = DEFAULT_MAX_ACCURACY_M,
-    smooth_window: int = 1,
+    smooth_window: int = DEFAULT_SMOOTH_WINDOW,
     min_hits: int | None = None,
 ) -> set[int]:
     """Filtered pipeline: accuracy -> speed -> (smooth) -> snap with bounded gap fill.
