@@ -9,7 +9,7 @@ apps/api/.venv/bin/python eval/run_eval.py   # metrics, tuning, curves -> eval/r
 
 ## Data
 
-- `data/traces/tuning/`: used only to choose the max-accuracy and smoothing settings.
+- `data/traces/tuning/`: used only to choose the max-accuracy and smoothing settings. Rule (fixed before looking at heldout): among settings that cut false reveal by ≥ 50% versus naive and lose ≤ 10 pp recall, take the lowest missed rate. Ties go to the plan default of 40 m.
 - `data/traces/heldout/`: every reported number comes from here.
 
 Right now **every trace is synthetic** (`synthetic_*.gpx`). The routes are shortest paths on the real OSM road network between real zones. The GPS noise is simulated: Gaussian jitter, jump bursts (half of them reporting good accuracy, the hard case), and dropouts. Each `.truth.json` sidecar holds the clean route and says `"synthetic": true`.

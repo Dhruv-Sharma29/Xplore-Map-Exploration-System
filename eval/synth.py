@@ -28,7 +28,15 @@ from xplore.geo.gpx import to_gpx  # noqa: E402
 
 NETWORK_CACHE = ROOT / "eval/.cache/network.json"  # gitignored; re-fetched if missing
 BBOX = "30.25,77.95,30.42,78.12"
-NO_RIDE = {"footway", "path", "steps", "pedestrian", "cycleway", "bridleway", "corridor"}
+NO_RIDE = {
+    "footway",
+    "path",
+    "steps",
+    "pedestrian",
+    "cycleway",
+    "bridleway",
+    "corridor",
+}
 SKIP = {"proposed", "construction", "platform", "elevator", "bus_stop", "raceway"}
 
 
@@ -37,7 +45,9 @@ class Noise:
     sigma_m: float = 8.0  # per-axis Gaussian jitter
     jump_rate: float = 0.01  # probability a fix starts a jump burst
     jump_m: tuple[float, float] = (150.0, 600.0)
-    confident_jump_frac: float = 0.5  # jumps that still report good accuracy (hard case)
+    confident_jump_frac: float = (
+        0.5  # jumps that still report good accuracy (hard case)
+    )
     drop_rate: float = 0.004  # probability a fix starts a dropout
     drop_s: tuple[float, float] = (20.0, 120.0)
 
@@ -73,7 +83,9 @@ SCENARIOS = [
         2,
     ),
     Scenario("ride_railway_isbt", "tuning", "ride", "railway-station", "isbt", {}, 3),
-    Scenario("walk_fri_doonschool", "tuning", "walk", "fri", "doon-school", {"fri": 240}, 4),
+    Scenario(
+        "walk_fri_doonschool", "tuning", "walk", "fri", "doon-school", {"fri": 240}, 4
+    ),
     Scenario(
         "ride_clocktower_pacificmall",
         "tuning",
@@ -133,7 +145,9 @@ def fetch_network() -> dict:
         "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
     ]
     for attempt in range(10):
-        req = urllib.request.Request(endpoints[attempt % 2], body, {"User-Agent": "xplore-v2-eval"})
+        req = urllib.request.Request(
+            endpoints[attempt % 2], body, {"User-Agent": "xplore-v2-eval"}
+        )
         try:
             with urllib.request.urlopen(req, timeout=400) as r:
                 data = json.load(r)
@@ -181,7 +195,9 @@ class Graph:
 
     def nearest(self, geom) -> int:
         """Nearest node inside the polygon if any, else nearest to its representative point."""
-        inside = [n for n, (la, lo) in self.coord.items() if geom.contains(Point(lo, la))]
+        inside = [
+            n for n, (la, lo) in self.coord.items() if geom.contains(Point(lo, la))
+        ]
         pt = geom.representative_point()
         pool = inside or self.coord
         return min(pool, key=lambda n: haversine_m(pt.y, pt.x, *self.coord[n]))
@@ -268,7 +284,9 @@ def simulate(
     return fixes, true
 
 
-def route_for(sc: Scenario, graphs: dict[str, Graph], zones: dict) -> list[tuple[float, float]]:
+def route_for(
+    sc: Scenario, graphs: dict[str, Graph], zones: dict
+) -> list[tuple[float, float]]:
     g = graphs[sc.mode]
     a = g.nearest(shape(zones[sc.start]["geometry"]))
     b = g.nearest(shape(zones[sc.end]["geometry"]))
@@ -283,11 +301,18 @@ def main() -> None:
         route = route_for(sc, graphs, zones)
         rng = random.Random(sc.seed)
         fixes, _ = simulate(
-            route, sc.mode, sc.stops.get(sc.start, 0), sc.stops.get(sc.end, 0), Noise(), rng
+            route,
+            sc.mode,
+            sc.stops.get(sc.start, 0),
+            sc.stops.get(sc.end, 0),
+            Noise(),
+            rng,
         )
         out = ROOT / "data/traces" / sc.split / f"synthetic_{sc.name}"
         out.with_suffix(".gpx").write_text(to_gpx(fixes, f"synthetic {sc.name}"))
-        length = sum(haversine_m(*p, *q) for p, q in zip(route, route[1:], strict=False))
+        length = sum(
+            haversine_m(*p, *q) for p, q in zip(route, route[1:], strict=False)
+        )
         out.with_suffix(".truth.json").write_text(
             json.dumps(
                 {
@@ -301,7 +326,9 @@ def main() -> None:
             )
             + "\n"
         )
-        print(f"{sc.split:8} {sc.name:34} {length / 1000:5.2f} km  {len(fixes):5} fixes")
+        print(
+            f"{sc.split:8} {sc.name:34} {length / 1000:5.2f} km  {len(fixes):5} fixes"
+        )
 
 
 if __name__ == "__main__":

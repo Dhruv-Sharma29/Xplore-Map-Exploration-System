@@ -59,7 +59,9 @@ class Truth:
         self.route_cells = set()
         for i in range(int(line.length // 2) + 1):
             p = line.interpolate(i * 2)
-            self.route_cells.add(h3.latlng_to_cell(p.y / self.local.ky, p.x / self.local.kx, res))
+            self.route_cells.add(
+                h3.latlng_to_cell(p.y / self.local.ky, p.x / self.local.kx, res)
+            )
         # cells touching the 30 m buffer count as "on route": revealing them is not false
         buf = line.buffer(BUFFER_M)
         k = 1 if res <= 10 else 2
@@ -67,7 +69,9 @@ class Truth:
         self.on_route = {
             c
             for c in cand
-            if Polygon([self.local.xy(la, lo) for la, lo in h3.cell_to_boundary(c)]).intersects(buf)
+            if Polygon(
+                [self.local.xy(la, lo) for la, lo in h3.cell_to_boundary(c)]
+            ).intersects(buf)
         }
 
     def score(self, explored_int: set[int]) -> dict:
@@ -115,7 +119,9 @@ def checkin_truth(meta: dict, zones: dict) -> tuple[set[str], set[str]]:
 def true_positions(meta: dict) -> list[tuple[float, float, float]]:
     """Re-run the (deterministic) simulator to recover the clean positions of a trace."""
     sc, route = meta["scenario"], [tuple(p) for p in meta["route"]]
-    noise = Noise(**{k: tuple(v) if isinstance(v, list) else v for k, v in meta["noise"].items()})
+    noise = Noise(
+        **{k: tuple(v) if isinstance(v, list) else v for k, v in meta["noise"].items()}
+    )
     stops = sc["stops"]
     _, true = simulate(
         route,
@@ -145,7 +151,13 @@ def evaluate(traces, zones, res: int, max_acc: float, smooth_w: int) -> dict:
         n = t.score(naive_cells(fixes, res))
         f = t.score(filtered_cells(fixes, res, mode, max_acc, smooth_w))
         rows.append(
-            {"trace": name, "mode": mode, "km": round(t.length_km, 2), "naive": n, "filtered": f}
+            {
+                "trace": name,
+                "mode": mode,
+                "km": round(t.length_km, 2),
+                "naive": n,
+                "filtered": f,
+            }
         )
         real, drive_by = checkin_truth(meta, zones)
         ok = accepted_fixes(fixes, mode, max_acc, smooth_w)
@@ -169,6 +181,8 @@ def evaluate(traces, zones, res: int, max_acc: float, smooth_w: int) -> dict:
 
 
 def tune(traces, zones) -> tuple[float, int, list]:
+    """Plan §7 framing: among settings that cut false reveal by >= 50% vs naive on the tuning
+    split, pick the one with the lowest missed rate (ties -> the plan default of 40 m)."""
     grid = []
     for acc in (20, 30, 40, 60, 1e9):
         for sw in (1, 3):
@@ -180,12 +194,12 @@ def tune(traces, zones) -> tuple[float, int, list]:
                     s["filtered"]["false_ha_per_km"],
                     s["filtered"]["missed"],
                     s["naive"]["missed"],
+                    s["naive"]["false_ha_per_km"],
                 )
             )
-    ok = [g for g in grid if g[3] <= g[4] + MISSED_SLACK]
-    # ties (common on synthetic data) go to lower missed, then to the plan default of 40 m
-    best = min(ok or grid, key=lambda g: (round(g[2], 3), round(g[3], 3), abs(g[0] - 40)))
-    return best[0], best[1], grid
+    ok = [g for g in grid if g[2] <= 0.5 * g[5] and g[3] <= g[4] + MISSED_SLACK]
+    best = min(ok or grid, key=lambda g: (round(g[3], 3), abs(g[0] - 40)))
+    return best[0], best[1], [g[:5] for g in grid]
 
 
 def curves(traces, acc: float, sw: int) -> dict:

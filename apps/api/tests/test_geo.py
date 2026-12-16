@@ -7,7 +7,13 @@ from shapely.geometry import Point, box
 
 from xplore.geo.cells import cell_area_m2, cell_of, explore_cells
 from xplore.geo.checkins import detect_checkins, naive_checkins
-from xplore.geo.filters import REANCHOR_AFTER, accuracy_filter, smooth, speed_filter
+from xplore.geo.filters import (
+    REANCHOR_AFTER,
+    accuracy_filter,
+    implied_speed,
+    smooth,
+    speed_filter,
+)
 from xplore.geo.fix import Fix, distance_m, haversine_m
 from xplore.geo.gpx import parse_gpx, to_gpx
 from xplore.geo.pipeline import accepted_fixes, filtered_cells, naive_cells
@@ -272,3 +278,14 @@ def test_riding_along_a_long_zone_is_not_a_checkin() -> None:
     assert detect_checkins(ride, corridor) == []
     stroll = straight_walk(40, step_m=2.5, dt=2)  # walking pace for 78 s
     assert len(detect_checkins(stroll, corridor)) == 1
+
+
+def test_standing_still_jitter_is_not_speed() -> None:
+    # 15 m apart in 2 s is 7.5 m/s, but both fixes say +-12 m: that's jitter, not motion
+    a = Fix(0, *ORIGIN, 12)
+    b = Fix(2, *offset(*ORIGIN, 15, 0), 12)
+    assert implied_speed(a, b) < 2
+    assert speed_filter([a, b]) == [a, b]
+    assert implied_speed(Fix(0, *ORIGIN), Fix(2, *offset(*ORIGIN, 15, 0))) == pytest.approx(
+        7.5, 0.01
+    )

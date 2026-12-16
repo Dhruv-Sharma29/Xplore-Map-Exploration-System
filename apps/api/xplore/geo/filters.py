@@ -11,6 +11,13 @@ def accuracy_filter(fixes: list[Fix], max_accuracy_m: float = DEFAULT_MAX_ACCURA
     return [f for f in fixes if f.accuracy_m is None or f.accuracy_m <= max_accuracy_m]
 
 
+def implied_speed(a: Fix, b: Fix) -> float:
+    """Speed between two fixes counting only movement beyond their mean reported accuracy, so
+    jitter while standing still doesn't look like motion (found in the replay preview)."""
+    slack = ((a.accuracy_m or 0.0) + (b.accuracy_m or 0.0)) / 2
+    return max(0.0, distance_m(a, b) - slack) / (b.t - a.t)
+
+
 def speed_filter(fixes: list[Fix], mode: str = "walk", anchor: Fix | None = None) -> list[Fix]:
     """Drop fixes implying a speed above the travel-mode limit from the last accepted fix.
 
@@ -25,7 +32,7 @@ def speed_filter(fixes: list[Fix], mode: str = "walk", anchor: Fix | None = None
             dt = f.t - last.t
             if dt <= 0:
                 continue
-            if distance_m(last, f) / dt > max_speed and rejected < REANCHOR_AFTER:
+            if implied_speed(last, f) > max_speed and rejected < REANCHOR_AFTER:
                 rejected += 1
                 continue
         kept.append(f)
